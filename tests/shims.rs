@@ -193,11 +193,21 @@ fn burst_of_36_shims_keeps_every_call_and_gives_the_person_the_first_slot() {
     let start = |i: usize| {
         let mut c = tool(&w, "cargo");
         c.arg("test").env("CALLER", i.to_string()).env("CODE", (i % 5).to_string());
-        for k in ["XT_KEY", "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CODEX_THREAD_ID", "CURSOR_AGENT", "GEMINI_CLI"] {
+        for k in [
+            "XT_KEY",
+            "CLAUDECODE",
+            "CLAUDE_CODE_ENTRYPOINT",
+            "CODEX_THREAD_ID",
+            "CURSOR_AGENT",
+            "GEMINI_CLI",
+            "AMP_CURRENT_THREAD_ID",
+            "AGENT_THREAD_ID",
+        ] {
             c.env_remove(k);
         }
         if i < 35 {
-            c.env("CLAUDECODE", "1");
+            let marker = ["CLAUDECODE", "AMP_CURRENT_THREAD_ID", "AGENT_THREAD_ID"][i % 3];
+            c.env(marker, "T-1");
         }
         c.spawn().unwrap()
     };

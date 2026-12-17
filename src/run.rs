@@ -172,7 +172,7 @@ fn input_from(cfg: &Config, state: &State, run: &str) -> Result<Input> {
 
 pub(crate) fn terminal_secret(key: &str) -> bool {
     snapshot::looks_secret_name(key)
-        || ["ANTHROPIC", "CLAUDE", "OPENAI", "CODEX", "GEMINI", "CURSOR"].iter().any(|p| key.starts_with(p))
+        || ["ANTHROPIC", "CLAUDE", "OPENAI", "CODEX", "GEMINI", "CURSOR", "AMP_"].iter().any(|p| key.starts_with(p))
 }
 
 pub(crate) fn snapshot_options(t: &Target, state: &State) -> Result<snapshot::Options> {

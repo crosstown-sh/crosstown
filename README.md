@@ -697,7 +697,7 @@ Without an explicit estimate, local execution can start immediately. For other t
 
 `xt targets --json` and the console show the estimate and its source. Each candidate in `xt logs --placement RUN` includes `startup`, `minimum_minutes`, `maximum_units` and `maximum_usd_micros`. The latter is null when a USD quote is unavailable. If an earlier waiter would use some of the same allowance, `after_earlier_waiters` shows the projection used for ranking. The actual reservation uses the balance under the queue lock. The signed record includes `startup_ms` when readiness was observed.
 
-People go ahead of waiting agents. After `agent_max_wait` an agent gets the same priority as a person and keeps its original place. Environment markers such as `CLAUDECODE` and `CODEX_THREAD_ID` affect priority only. A signed agent key also limits the caller’s access.
+People go ahead of waiting agents. After `agent_max_wait` an agent gets the same priority as a person and keeps its original place. Environment markers such as `CLAUDECODE`, `CODEX_THREAD_ID` and `AMP_CURRENT_THREAD_ID` affect priority only. A signed agent key also limits the caller’s access.
 
 `xt ps` shows why a request is waiting. For the full decision, use `xt logs --placement <run>`. It includes readings, limits, the selected slot and reasons for skipping other candidates. Each candidate’s `timing_estimate` shows the median wait and execution time from up to five recent completed runs of the same command in the workspace on that target. The report includes the sample count and most recent measurement time. Legacy runs with coarse timestamps and callers that shared someone else’s execution are excluded. SSH probes can install a helper, and the client reuses their recent reports.
 
@@ -794,7 +794,7 @@ Use `xt usage --json` for current spending and pending reservations, or `xt usag
 
 Run `xt rules` for the [execution and recovery guide](docs/agent-rules.md) included with this build. With a signed agent credential, `xt rules --json` adds that grant's expiry in Unix seconds, budget period and limit. The `usage` object holds settled spending, pending reservations and the run count from the same ledger as `xt agent ls`. Amounts are millionths of a US dollar. On another device `usage` is null. A member without a grant sees the guide with `agent` set to null. The report omits credentials, granted secret names and other agents' activity.
 
-The [Crosstown skill](skills/crosstown/SKILL.md) is a short guide for Claude Code, Codex and other agents using `xt`. It starts with the installed client's help, then covers command placement, scoped grants, leases and recovery after an interrupted command. A launcher supplies the credential separately. The skill grants no access and starts no services.
+The [Crosstown skill](skills/crosstown/SKILL.md) is a short guide for Claude Code, Codex, Amp and other agents using `xt`. It starts with the installed client's help, then covers command placement, scoped grants, leases and recovery after an interrupted command. A launcher supplies the credential separately. The skill grants no access and starts no services.
 
 ## Connecting an MCP client
 
@@ -812,6 +812,15 @@ Launch `xt mcp --require-agent` in the repository. Supply that agent's `XT_KEY` 
   }
 }
 ~~~
+
+For [Amp](https://ampcode.com/docs/customize/mcp), add the server and the Crosstown skill from a shell:
+
+~~~sh
+amp mcp add crosstown --env 'XT_KEY=${XT_KEY}' -- xt mcp --require-agent
+amp skill add --global crosstown-sh/crosstown/skills/crosstown
+~~~
+
+Keep the single quotes. They save the variable's name in Amp's settings instead of the key, and Amp fills it in from the environment you start it in. Pass `XT_CONFIG` and `XT_STATE_DIR` with `--env` the same way if you set them. To share the server with a project, add `--workspace` before the `--`. Each person then approves it once with `amp mcp approve crosstown`.
 
 Without `--require-agent`, starting the server with no `XT_KEY` gives the client your member access. A malformed, expired or revoked key fails. Only connect trusted clients. These tools can run arbitrary commands on allowed targets, with the same OS permissions and isolation as the CLI.
 

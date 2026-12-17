@@ -21,7 +21,15 @@ fn world(slots: u32) -> World {
 fn client(w: &World, who: &str, args: &[&str]) -> Command {
     let mut cmd = w.xt(args);
     cmd.env("XT_STATE_DIR", w.root.join(who));
-    for key in ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CODEX_THREAD_ID", "CURSOR_AGENT", "GEMINI_CLI"] {
+    for key in [
+        "CLAUDECODE",
+        "CLAUDE_CODE_ENTRYPOINT",
+        "CODEX_THREAD_ID",
+        "CURSOR_AGENT",
+        "GEMINI_CLI",
+        "AMP_CURRENT_THREAD_ID",
+        "AGENT_THREAD_ID",
+    ] {
         cmd.env_remove(key);
     }
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());

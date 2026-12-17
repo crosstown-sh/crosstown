@@ -128,15 +128,24 @@ pub struct Demand {
 impl Demand {
     pub fn new(class: Class, needs: Resources, workspace: &str, line: &str, dir: &str) -> Self {
         // These markers determine queue priority only. They do not grant authority.
-        let agent = ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CODEX_THREAD_ID", "CURSOR_AGENT", "GEMINI_CLI"]
-            .into_iter()
-            .find_map(|name| {
-                let value = std::env::var_os(name)?;
-                if value.is_empty() || value == "0" {
-                    return None;
-                }
-                Some(name.into())
-            });
+        // Amp sets the last two. Its AMP_THREAD_ID is left out because a person's web terminal has it too.
+        let agent = [
+            "CLAUDECODE",
+            "CLAUDE_CODE_ENTRYPOINT",
+            "CODEX_THREAD_ID",
+            "CURSOR_AGENT",
+            "GEMINI_CLI",
+            "AMP_CURRENT_THREAD_ID",
+            "AGENT_THREAD_ID",
+        ]
+        .into_iter()
+        .find_map(|name| {
+            let value = std::env::var_os(name)?;
+            if value.is_empty() || value == "0" {
+                return None;
+            }
+            Some(name.into())
+        });
         Self {
             selectors: Vec::new(),
             software: Default::default(),

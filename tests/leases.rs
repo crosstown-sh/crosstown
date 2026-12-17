@@ -575,7 +575,7 @@ fn ssh_terminal_never_passes_model_credentials_from_the_client() {
     let w = World::new("");
     let cfg = fs::read_to_string(&w.config)
         .unwrap()
-        .replace("[targets.box]", "[targets.box]\npass_env=['ANTHROPIC_*','OPENAI_*','LABEL']");
+        .replace("[targets.box]", "[targets.box]\npass_env=['ANTHROPIC_*','OPENAI_*','AMP_*','LABEL']");
     fs::write(&w.config, cfg).unwrap();
     let o = w
         .xt(&[
@@ -585,11 +585,12 @@ fn ssh_terminal_never_passes_model_credentials_from_the_client() {
             "--ttl",
             "15s",
             "--",
-            "test -z \"$ANTHROPIC_API_KEY$OPENAI_API_KEY\" && echo \"ok-$LABEL\"",
+            "test -z \"$ANTHROPIC_API_KEY$OPENAI_API_KEY$AMP_URL\" && echo \"ok-$LABEL\"",
         ])
         .env("LABEL", "allowed")
         .env("ANTHROPIC_API_KEY", "fake-test-value")
         .env("OPENAI_API_KEY", "another-fake-value")
+        .env("AMP_URL", "https://amp.example.test")
         .output()
         .unwrap();
     assert!(o.status.success(), "{}", text(&o.stderr));
