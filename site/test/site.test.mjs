@@ -145,7 +145,7 @@ test('every page links to one source repository, its licence and the studio',()=
   assert.match(repo,/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/);
   const licence=home.match(/Open source under ([^,<]+), by /)[1];
   const actions=home.slice(home.indexOf('<div class="actions">'),home.indexOf('</div>',home.indexOf('<div class="actions">')));
-  assert.match(actions,new RegExp('Get the app <span>→</span></a><a class="quiet" href="'+repo+'">View source <span>↗</span></a>'));
+  assert.match(actions,new RegExp('Download for Mac <span>↓</span></a><a class="quiet" href="'+repo+'">View source <span>↗</span></a>'));
   for(const route of ['/',...docs.map(d=>d.href)]){
     const html=read(route+'index.html');
     // The count stays hidden until GitHub answers, so a private repository shows just "Star".
@@ -155,8 +155,21 @@ test('every page links to one source repository, its licence and the studio',()=
     assert(html.includes('Open source under '+licence+', by <a href="https://tinytiger.studio">Tiny Tiger Studio</a>'),route);
     const chrome=html.slice(html.indexOf('<header'),html.indexOf('</header>'))+html.slice(html.indexOf('<footer'));
     assert.deepEqual([...new Set(Array.from(chrome.matchAll(/https:\/\/github\.com\/[^"/]+\/[^"/#]+/g),m=>m[0]))],[repo],route);
-    assert(!html.includes('%REPO%'),route);
+    assert(!/%[A-Z]+%/.test(html),route);
   }
+});
+
+test('the home page and quickstart link straight to the files a release publishes',()=>{
+  const script=readFileSync(new URL('../../scripts/release.sh',import.meta.url),'utf8');
+  for(const name of ['Crosstown-macOS-$1.zip','Crosstown-linux-$1.tar.gz'])assert(script.includes(name),name);
+  const packages=['macOS-arm64.zip','macOS-x64.zip','linux-arm64.tar.gz','linux-x64.tar.gz'].map(n=>'Crosstown-'+n);
+  const base='https://github.com/crosstown-sh/crosstown/releases/latest/download/';
+  const linked=html=>[...new Set(Array.from(html.matchAll(/href="([^"]+\/releases\/[^"]+)"/g),m=>m[1]))].sort();
+  const home=read('/index.html'),guide=read('/docs/index.html');
+  assert.deepEqual(linked(home),packages.map(n=>base+n).sort());
+  assert.deepEqual(linked(guide),[...packages,'SHA256SUMS','SHA256SUMS.sshsig'].map(n=>base+n).sort());
+  for(const command of ['brew install --cask crosstown-sh/tap/crosstown','curl -fsSL https://crosstown.sh/install | sh'])
+    for(const html of [home,guide])assert(html.includes(command+'</code>'),command);
 });
 
 const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');

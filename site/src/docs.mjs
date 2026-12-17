@@ -1,3 +1,4 @@
+import './copy.mjs';
 import './stars.mjs';
 const input=document.querySelector('aside input[type=search]'), matches=document.querySelector('#matches');
 const topics=document.querySelector('aside nav');
@@ -33,20 +34,6 @@ document.addEventListener('keydown',event=>{
   }
   if(event.key==='Enter' && document.activeElement===input)matches.querySelector('a')?.click();
 });
-for(const button of document.querySelectorAll('.copy')) {
-  button.onclick=async()=>{
-    const code=button.closest('.sample').querySelector('code');
-    try {
-      await navigator.clipboard.writeText(code.textContent);
-      button.textContent='Copied';
-    }catch{
-      const selection=getSelection(),range=document.createRange();
-      range.selectNodeContents(code);selection.removeAllRanges();selection.addRange(range);
-      button.textContent='Selected';
-    }
-    setTimeout(()=>button.textContent='Copy',2000);
-  };
-}
 
 const library=document.querySelector('#library');
 if(library){

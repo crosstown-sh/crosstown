@@ -12,9 +12,11 @@ On Linux, or on a Mac without Homebrew, run the install script. It needs no sudo
 curl -fsSL https://crosstown.sh/install | sh
 ~~~
 
-Either way you get a tray menu, a local dashboard, `xt` and `xtd`, plus SSH workers for Linux on ARM64 and x86-64. Everything in this walkthrough runs on your computer. You don’t need a cloud account or a paid runner.
+Or download the app for [Apple silicon Mac](https://github.com/crosstown-sh/crosstown/releases/latest/download/Crosstown-macOS-arm64.zip), [Intel Mac](https://github.com/crosstown-sh/crosstown/releases/latest/download/Crosstown-macOS-x64.zip), [Linux x86-64](https://github.com/crosstown-sh/crosstown/releases/latest/download/Crosstown-linux-x64.tar.gz) or [Linux ARM64](https://github.com/crosstown-sh/crosstown/releases/latest/download/Crosstown-linux-arm64.tar.gz).
 
-The script checks the download against the release’s signed checksums before it installs anything. It installs into `~/.local/share/crosstown`, links `~/.local/bin/xt` and prints the next command. It leaves your shell profile and any other installation alone. You can [read it first](https://crosstown.sh/install). The sections below also cover installing by hand from the [latest release](https://github.com/crosstown-sh/crosstown/releases/latest).
+Every way you get a tray menu, a local dashboard, `xt` and `xtd`, plus SSH workers for Linux on ARM64 and x86-64. Everything in this walkthrough runs on your computer. You don’t need a cloud account or a paid runner.
+
+The script checks the download against the release’s signed checksums before it installs anything. It installs into `~/.local/share/crosstown`, links `~/.local/bin/xt` and prints the next command. It leaves your shell profile and any other installation alone. You can [read it first](https://crosstown.sh/install). The sections below also cover installing a download by hand.
 
 ## Get the Mac app
 
@@ -24,11 +26,11 @@ Homebrew puts **Crosstown** in **Applications** and links `xt`. The install scri
 2. Choose **Connections**. If you have no targets yet, select **This computer**, name it `here` and set **Concurrent slots** to `2`. Choose **automatic** under **Placement** to let unnamed runs use this computer. Choose **Preview**, check the two slots and select **Save connection**.
 3. Choose **Open workspace** in the menu bar to see your queue and run history.
 
-To install by hand, download `Crosstown-macOS-arm64.zip` for Apple silicon or `Crosstown-macOS-x64.zip` for an Intel Mac from the latest release. Check it against `SHA256SUMS` as described for Linux below. Unzip it, move **Crosstown.app** to **Applications** and open it. Keep any existing installation until its jobs finish. If macOS blocks the app, keep its protections enabled and check where the download came from.
+To install by hand, download [`Crosstown-macOS-arm64.zip`](https://github.com/crosstown-sh/crosstown/releases/latest/download/Crosstown-macOS-arm64.zip) for Apple silicon or [`Crosstown-macOS-x64.zip`](https://github.com/crosstown-sh/crosstown/releases/latest/download/Crosstown-macOS-x64.zip) for an Intel Mac. Check it against [`SHA256SUMS`](https://github.com/crosstown-sh/crosstown/releases/latest/download/SHA256SUMS) as described for Linux below. Unzip it, move **Crosstown.app** to **Applications** and open it. Keep any existing installation until its jobs finish. If macOS blocks the app, keep its protections enabled and check where the download came from.
 
 ## Get the Linux app
 
-The install script picks the archive for your computer. To install by hand, run `uname -m`. Download `Crosstown-linux-x64.tar.gz` for `x86_64` or `Crosstown-linux-arm64.tar.gz` for `aarch64` from the latest release, with `SHA256SUMS` and `SHA256SUMS.sshsig`. Check the signature with the key from the install script’s `release_ssh_key` line, then the archive:
+The install script picks the archive for your computer. To install by hand, run `uname -m`. Download [`Crosstown-linux-x64.tar.gz`](https://github.com/crosstown-sh/crosstown/releases/latest/download/Crosstown-linux-x64.tar.gz) for `x86_64` or [`Crosstown-linux-arm64.tar.gz`](https://github.com/crosstown-sh/crosstown/releases/latest/download/Crosstown-linux-arm64.tar.gz) for `aarch64`, with [`SHA256SUMS`](https://github.com/crosstown-sh/crosstown/releases/latest/download/SHA256SUMS) and [`SHA256SUMS.sshsig`](https://github.com/crosstown-sh/crosstown/releases/latest/download/SHA256SUMS.sshsig). Check the signature with the key from the install script’s `release_ssh_key` line, then the archive:
 
 ~~~sh
 key=$(curl -fsSL https://crosstown.sh/install | sed -n "s/^release_ssh_key='\(.*\)'$/\1/p")

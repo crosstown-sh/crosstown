@@ -51,7 +51,7 @@ function page({title,description,docs=false,body,path,script=docs?'docs':'home'}
   <p class="made">Open source under ${licence}, by <a href="https://tinytiger.studio">Tiny Tiger Studio</a></p></footer>
   </body></html>`;
 }
-const home=text('src/home.html').replaceAll('%REPO%',repo);
+const home=text('src/home.html').replaceAll('%REPO%',repo).replaceAll('%DOWNLOADS%',repo+'/releases/latest/download/');
 if(!home.includes('<!-- works-with -->'))throw Error('Missing the Works with placeholder');
 emit('index.html',page({path:'/',title:'Crosstown — Stop build traffic jams',description:'Queue builds and tests from coding agents across local machines, workers and CI. Start locally on macOS or Linux.',body:home.replace('<!-- works-with -->',()=>worksWith(escape))}));
 const guide=text('../README.md'),consoleGuide=text('../docs/console.md');

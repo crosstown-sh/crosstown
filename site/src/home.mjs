@@ -1,4 +1,5 @@
 import './stars.mjs';
+import './copy.mjs';
 const stage = document.querySelector('.scene'), button=document.querySelector('.play');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const poster = new URLSearchParams(location.search).has('poster');

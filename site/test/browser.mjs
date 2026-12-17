@@ -28,7 +28,7 @@ try{
       await p.screenshot({path:join(process.env.XT_TEST_SCREENSHOTS,'xt-'+name+'.png')});
   };
   async function fits(p=page){
-    const overflow=await p.evaluate(()=>[...document.querySelectorAll('header,.hero h1,.actions a,.qrow>*,.guide,.columns,footer,.segmented,.queue,.works-head,.works-featured,.works-group,.chips')].filter(e=>{
+    const overflow=await p.evaluate(()=>[...document.querySelectorAll('header,.hero h1,.actions a,.commands,.command,.qrow>*,.guide,.columns,footer,.segmented,.queue,.works-head,.works-featured,.works-group,.chips')].filter(e=>{
       const rect=e.getBoundingClientRect();
       return rect.left<-.5 || rect.right>innerWidth+.5 || e.scrollWidth>e.clientWidth+1;
     }).map(e=>e.className||e.textContent.slice(0,32)));
@@ -80,7 +80,14 @@ try{
   assert.equal(await page.innerText('#result'),'4 passed in 11s');
   await page.click('#replay');
   assert.equal(await page.innerText('#result'),'2 running · 2 queued');
-  await page.click('a.primary');
+  assert.equal(await page.getAttribute('a.primary','href'),repo+'/releases/latest/download/Crosstown-macOS-arm64.zip');
+  // Keep test text off the system clipboard.
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text;}}}));
+  for(const command of await page.locator('.command').all()){
+    await command.locator('.copy').click();
+    assert.equal(await page.evaluate(()=>window.copied),await command.locator('code').innerText());
+  }
+  await page.click('.builds a[href="/docs/"]');
   await page.waitForURL('**/docs/');
   await page.evaluate(()=>document.fonts.ready);
   const downloads=page.locator('.download');

@@ -26,7 +26,7 @@ Both install the tray menu, the local dashboard, `xt` and `xtd` from the signed 
 
 ### Mac app
 
-The [Crosstown app](docs/tray.md#install-the-mac-app) includes the menu bar, local dashboard, `xt` and `xtd`. Each release has a Developer ID signed and notarised ZIP for Apple silicon (`Crosstown-macOS-arm64.zip`) and Intel (`Crosstown-macOS-x64.zip`).
+The [Crosstown app](docs/tray.md#install-the-mac-app) includes the menu bar, local dashboard, `xt` and `xtd`. Each release has a Developer ID signed and notarised ZIP for Apple silicon ([`Crosstown-macOS-arm64.zip`](https://github.com/crosstown-sh/crosstown/releases/latest/download/Crosstown-macOS-arm64.zip)) and Intel ([`Crosstown-macOS-x64.zip`](https://github.com/crosstown-sh/crosstown/releases/latest/download/Crosstown-macOS-x64.zip)).
 
 To install by hand, check the ZIP against the release's `SHA256SUMS`, unzip it, move **Crosstown.app** into **Applications** and open it. Choose **Connections** from the traffic light menu and add this machine if the workspace is empty. Choose **Copy Terminal setup for xt** and paste it into a fresh terminal. With the app in Applications, the setup and first check look like this.
 
@@ -37,7 +37,7 @@ xt targets
 
 ### Linux app
 
-The [portable Linux app](docs/tray.md#install-the-linux-app) includes the tray menu, dashboard, `xt` and `xtd` for ARM64 (`Crosstown-linux-arm64.tar.gz`) or x86-64 (`Crosstown-linux-x64.tar.gz`). To install by hand, check the archive against the release's signed `SHA256SUMS` and extract it in a new private directory. In the extracted `Crosstown` folder check `sha256sum -c SHA256SUMS`. If it passes, run `export PATH="$PWD/bin:$PATH"` in a fresh terminal and start `xt-tray` or `xt ui`. A local command needs Bash. Use Git for project builds.
+The [portable Linux app](docs/tray.md#install-the-linux-app) includes the tray menu, dashboard, `xt` and `xtd` for ARM64 ([`Crosstown-linux-arm64.tar.gz`](https://github.com/crosstown-sh/crosstown/releases/latest/download/Crosstown-linux-arm64.tar.gz)) or x86-64 ([`Crosstown-linux-x64.tar.gz`](https://github.com/crosstown-sh/crosstown/releases/latest/download/Crosstown-linux-x64.tar.gz)). To install by hand, check the archive against the release's signed `SHA256SUMS` and extract it in a new private directory. In the extracted `Crosstown` folder check `sha256sum -c SHA256SUMS`. If it passes, run `export PATH="$PWD/bin:$PATH"` in a fresh terminal and start `xt-tray` or `xt ui`. A local command needs Bash. Use Git for project builds.
 
 The [Windows x64 client](docs/tray.md#windows-workspace-client) connects to an existing console on loopback. It can display runs and open the workspace. Windows cannot host jobs.
 
