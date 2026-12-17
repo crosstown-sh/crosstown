@@ -58,7 +58,9 @@ test('a new installation can set up a first target before listing targets',()=>{
 // Release-status wording must stay off public pages. Preview on its own is a console button.
 const prerelease=/\bpreview (?:release|build|version|download|archive)s?\b|\b(?:public|developer|technical|private|early) preview\b|\bin preview\b|-preview\.(?:zip|tar\.gz)|available privately|private archives|public downloads are coming|early access/i;
 test('all published links, images and navigation fragments resolve',()=>{
-  assert.equal(new Set(docs.map(d=>d.href)).size,18);
+  assert.equal(new Set(docs.map(d=>d.href)).size,19);
+  for(const cmd of ['xt setup shims','amp mcp add crosstown','amp skill add','xt agent new amp'])
+    assert(read('/docs/amp/index.html').includes(cmd),cmd);
   for(const route of ['/',...docs.map(d=>d.href)]){
     const html=read(route+'index.html');
     assert.doesNotMatch(html,prerelease,route);
@@ -216,7 +218,7 @@ test('the Works with section features boat only when the catalogue has its built
     ['external','Needs an adapter you install'],
   ]);
   assert.match(html,/Your machine first, then boat\./);
-  assert.match(html,/No adapter to install\. boat CI runners work through GitHub Actions\./);
+  assert.match(html,/you don’t need to install an adapter\. boat CI runners work through GitHub Actions\./);
   assert(html.includes('<a href="/docs/connections/#service-boat">Set up boat →</a>'));
   assert(html.includes('<a href="/docs/connections/#service-boat-ci">Set up boat CI →</a>'));
   assert.match(html,/Clouds and sandboxes <span>2<\/span>/);

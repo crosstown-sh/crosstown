@@ -119,7 +119,8 @@ try{
   await page.setViewportSize({width:1400,height:930});
   await snap('web-doc');
   const routes=await page.locator('aside nav a').evaluateAll(links=>links.map(a=>a.href));
-  assert.equal(routes.length,18);
+  assert.equal(routes.length,19);
+  assert(routes.includes(baseURL+'/docs/amp/'));
   assert(routes.includes(baseURL+'/docs/connections/'));
   assert(routes.includes(baseURL+'/docs/sign-in/'));
   await page.keyboard.press('/');

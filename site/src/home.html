@@ -9,7 +9,7 @@
       <div class="command"><code id="brew-command">brew install --cask crosstown-sh/tap/crosstown</code><button class="copy" aria-describedby="brew-command">Copy</button></div>
       <div class="command"><code id="script-command">curl -fsSL https://crosstown.sh/install | sh</code><button class="copy" aria-describedby="script-command">Copy</button></div>
     </div>
-    <p class="builds">Homebrew on a Mac, or the script on Mac and Linux. <a href="/docs/">Read the quickstart</a></p>
+    <p class="builds">Use Homebrew on a Mac, or the script on Mac or Linux. <a href="/docs/">Read the quickstart</a></p>
   </div>
   <figure class="model">
     <div class="scene" aria-hidden="true"><img src="/assets/junction.webp" alt="" fetchpriority="high"></div>
@@ -21,10 +21,10 @@
 <section id="queue" class="wrap band">
   <div class="section-heading">
     <div class="eyebrow">How it works</div>
-    <h2>Four agents. Two slots.</h2>
+    <h2>When four agents share two slots</h2>
     <p>Give your laptop two slots and the other jobs wait. Add a worker with two more slots to run all four commands at once.</p>
     <div class="segmented" role="group" aria-label="Simulated machines"><button aria-pressed="true" data-slots="2">Laptop only</button><button aria-pressed="false" data-slots="4">Laptop + worker</button></div>
-    <p class="hint">This demo runs in your browser. It never runs a command on your machine.</p>
+    <p class="hint">This is a simulation in your browser. It never runs a command on your machine.</p>
   </div>
   <div class="queue">
     <div class="qbar"><strong><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m3 5 5 5-5 5m7 0h7"/></svg> Queue simulator</strong><button id="replay"><span>↻</span> Replay</button></div>
@@ -35,7 +35,7 @@
 </section>
 <section id="workflow" class="wrap workflow">
   <div class="eyebrow">In your terminal</div>
-  <h2>From the first command to the last log line.</h2>
+  <h2>Run your first job</h2>
   <div class="steps">
     <article><h3>Choose a machine</h3><p>Add this computer in the menu bar app and set a slot limit. Check its status from the terminal.</p><pre><code>xt targets</code></pre><a href="/docs/connections/#library">Browse connections →</a></article>
     <article><h3>Run your tests</h3><p>Call <code>xt</code> directly or let existing tools join the queue through opt-in shell shims.</p><pre><code>xt run -- cargo test</code></pre><a href="/docs/shims/">Try interception →</a></article>
@@ -45,7 +45,7 @@
 <!-- works-with -->
 <section id="cloud" class="wrap cloud">
   <div><div class="eyebrow"><i class="dot amber"></i>Coming soon</div><h2>Crosstown Cloud</h2></div>
-  <div><p>Sign in from your phone or another computer to check your queue, follow running jobs and see which builds passed. Your team will be able to share workers and manage spending in the same dashboard.</p>
-  <p>Crosstown runs locally and pairs your machines directly. No account required.</p>
+  <div><p>You’ll be able to sign in from your phone or another computer to check your queue, follow running jobs and see which builds passed. Your team will share workers and manage spending in the same dashboard.</p>
+  <p>Today, Crosstown runs locally and pairs your machines directly, so you don’t need an account.</p>
   <a href="/docs/cloud/">What’s coming to Cloud →</a></div>
 </section>

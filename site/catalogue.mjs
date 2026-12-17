@@ -96,7 +96,7 @@ export function worksWith(escape,entries=services){
   const callout=boat?`<div class="works-featured">
       <div class="eyebrow"><i class="dot"></i>Built in</div>
       <h3 id="works-boat">Your machine first, then ${escape(boat.title)}.</h3>
-      <p>Crosstown prefers your own machines. Give ${escape(boat.title)} automatic placement and, when they are busy, the next job can go to a sandbox rented for that job with your own ${escape(boat.title)} API key. No adapter to install.${boatCi?' '+escape(boatCi.title)+' runners work through GitHub Actions.':''}</p>
+      <p>Crosstown prefers your own machines. If you give ${escape(boat.title)} automatic placement, the next job can go to a sandbox when they are busy. Each sandbox is rented for one job with your own ${escape(boat.title)} API key, and you don’t need to install an adapter.${boatCi?' '+escape(boatCi.title)+' runners work through GitHub Actions.':''}</p>
       <div class="works-links"><a href="${link('boat')}">Set up ${escape(boat.title)} →</a>${boatCi?`<a href="${link('boat-ci')}">Set up ${escape(boatCi.title)} →</a>`:''}</div>
     </div>`:'';
   return `<section id="works-with" class="wrap works" aria-labelledby="works-title">

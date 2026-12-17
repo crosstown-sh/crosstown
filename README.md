@@ -813,14 +813,7 @@ Launch `xt mcp --require-agent` in the repository. Supply that agent's `XT_KEY` 
 }
 ~~~
 
-For [Amp](https://ampcode.com/docs/customize/mcp), add the server and the Crosstown skill from a shell:
-
-~~~sh
-amp mcp add crosstown --env 'XT_KEY=${XT_KEY}' -- xt mcp --require-agent
-amp skill add --global crosstown-sh/crosstown/skills/crosstown
-~~~
-
-Keep the single quotes. They save the variable's name in Amp's settings instead of the key, and Amp fills it in from the environment you start it in. Pass `XT_CONFIG` and `XT_STATE_DIR` with `--env` the same way if you set them. To share the server with a project, add `--workspace` before the `--`. Each person then approves it once with `amp mcp approve crosstown`.
+For Amp, follow [Using Crosstown with Amp](#using-crosstown-with-amp).
 
 Without `--require-agent`, starting the server with no `XT_KEY` gives the client your member access. A malformed, expired or revoked key fails. Only connect trusted clients. These tools can run arbitrary commands on allowed targets, with the same OS permissions and isolation as the CLI.
 
@@ -844,6 +837,38 @@ To let a trusted paired device take the keyboard, include `"share":["DEVICE_PUBL
 A pending approval leaves the connection free for another call. A person can answer with `xt approve RUN_ID` or `xt approve RUN_ID --deny`. Cancellation of a pending tool request stops its CLI job. Closing stdin cancels in-flight calls. Completed lease and session requests keep their usual lifetimes.
 
 The [stdio transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) accepts newline-delimited JSON messages up to 1 MiB and eight active calls per connection. Each [tool result](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) includes `exit`, `stdout`, `stderr`, `stdoutTruncated` and `stderrTruncated` in `structuredContent` and as JSON text. Output is UTF-8 with replacement, limited to the first 256 KiB of each stream. Check the truncation flags before parsing a record or report. Use `xt record` directly for large signed records.
+
+## Using Crosstown with Amp
+
+[Amp](https://ampcode.com) can use Crosstown in two ways. Its normal build and test commands can join your queue, and it can call the Crosstown tools to choose a machine or read results. Set up either one, or both. A person's build goes ahead of Amp's waiting ones, and the console marks Amp's jobs as agent work.
+
+Jobs run on the targets you have connected. Amp's own cloud machines, its orbs and boxes, cannot be added as targets. An Amp thread running in an orb cannot see the queue on your computer.
+
+### Queueing Amp's normal commands
+
+Run `xt setup shims` in a terminal, then run the `export` command it prints. Start `amp` in that same terminal. See [Trying interception in one shell](#trying-interception-in-one-shell) for what the shims do.
+
+To check it, ask Amp to run `xt shims status --json`. Its builds and tests join the queue when `path.on_path` is true. Run `xt ps --all` in another terminal to see them.
+
+### Giving Amp the Crosstown tools
+
+Add the [MCP server](#connecting-an-mcp-client) and the Crosstown skill:
+
+~~~sh
+amp mcp add crosstown --env 'XT_KEY=${XT_KEY}' -- xt mcp --require-agent
+amp skill add --global crosstown-sh/crosstown/skills/crosstown
+~~~
+
+Keep the single quotes. They save the variable's name in Amp's settings instead of the key, and Amp fills it in when it starts the server. If you set `XT_CONFIG` or `XT_STATE_DIR`, pass each one with `--env` the same way.
+
+Then issue Amp a [key of its own](#agents-and-spending-approvals) and start it with that key. This needs [device enrolment](docs/device-trust.md). The example allows Amp to use the target called `here` for eight hours:
+
+~~~sh
+amp_key=$(xt agent new amp --targets here --budget 5usd --expires 8h) && XT_KEY="$amp_key" amp
+unset amp_key
+~~~
+
+Run `amp mcp doctor` in the same way, with `XT_KEY` set, to check that the server starts. To share the server with everyone on a project, add `--workspace` before the `--`. Each person then approves it once with `amp mcp approve crosstown`.
 
 ## Inspecting activity
 

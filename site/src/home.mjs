@@ -55,7 +55,7 @@ function replay(run=true){
       running+=Number(status==='Running');
       if(row.dataset.state!==status){
         row.dataset.state=status;
-        row.children[1].textContent=status==='Queued'?'—':machine;
+        row.children[1].textContent=status==='Queued'?'Waiting':machine;
         row.children[2].textContent=status;
       }
       row.lastChild.style.transform='scaleX('+Math.min(1,Math.max(0,(elapsed-start)/duration))+')';

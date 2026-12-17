@@ -53,7 +53,7 @@ function page({title,description,docs=false,body,path,script=docs?'docs':'home'}
 }
 const home=text('src/home.html').replaceAll('%REPO%',repo).replaceAll('%DOWNLOADS%',repo+'/releases/latest/download/');
 if(!home.includes('<!-- works-with -->'))throw Error('Missing the Works with placeholder');
-emit('index.html',page({path:'/',title:'Crosstown — Stop build traffic jams',description:'Queue builds and tests from coding agents across local machines, workers and CI. Start locally on macOS or Linux.',body:home.replace('<!-- works-with -->',()=>worksWith(escape))}));
+emit('index.html',page({path:'/',title:'Stop build traffic jams · Crosstown',description:'Queue builds and tests from coding agents across local machines, workers and CI. Start locally on macOS or Linux.',body:home.replace('<!-- works-with -->',()=>worksWith(escape))}));
 const guide=text('../README.md'),consoleGuide=text('../docs/console.md');
 // Only explicitly selected guides are published. Keep private pilot reports out.
 function section(title, source=guide) {
@@ -82,6 +82,7 @@ const topics=[
   topic('results','Test results','## Test results and artifacts'),
   topic('agents','Agent access','## Agents and spending approvals'),
   topic('mcp','Connect MCP','## Connecting an MCP client'),
+  topic('amp','Use with Amp','## Using Crosstown with Amp',section('## Using Crosstown with Amp')+'\n\n## Queue Amp’s normal commands\n\n'+section('### Queueing Amp\'s normal commands')+'\n\n## Give Amp the Crosstown tools\n\n'+section('### Giving Amp the Crosstown tools')),
   topic('rules','Agent guide','',text('../docs/agent-rules.md')),
   topic('allowance','Provider usage','## Reconciling a provider allowance',section('## Reconciling a provider allowance')+'\n\n## How the estimate works\n\n'+section('### How the estimate works')),
   topic('cloud','Crosstown Cloud','',text('content/cloud.md'))
@@ -139,7 +140,7 @@ for(const [i,doc] of topics.entries()) {
 emit('assets/search.json',JSON.stringify(topics.map(({label,href,search})=>({label,href,search}))));
 // The 404 page has no canonical address and loads no script.
 emit('404.html',page({title:'Not found · Crosstown',description:'This page does not exist.',script:null,
-  body:'<section class="hero wrap missing"><div class="intro"><div class="eyebrow"><i class="dot amber"></i>404</div><h1>Wrong turn.</h1><p>There is no page at this address. The docs and the home page are open.</p><div class="actions"><a class="primary" href="/docs/">Read the docs <span>→</span></a><a class="quiet" href="/">Go home <span>→</span></a></div></div></section>'}));
+  body:'<section class="hero wrap missing"><div class="intro"><div class="eyebrow"><i class="dot amber"></i>404</div><h1>Wrong turn.</h1><p>There is no page at this address. Try the docs or the home page.</p><div class="actions"><a class="primary" href="/docs/">Read the docs <span>→</span></a><a class="quiet" href="/">Go home <span>→</span></a></div></div></section>'}));
 const routes=['/',...topics.map(t=>t.href)];
 emit('sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+routes.map(r=>'  <url><loc>'+origin+r+'</loc></url>').join('\n')+'\n</urlset>\n');
 emit('robots.txt','User-agent: *\nAllow: /\n\nSitemap: '+origin+'/sitemap.xml\n');
