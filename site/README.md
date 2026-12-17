@@ -6,7 +6,7 @@ The repository URL and licence name are constants at the top of `build.mjs`. The
 
 The [connection catalogue](../src/onboard/catalog.json) supplies the service list at `/docs/connections/#library`. Each entry links to its setup guide and a read-only inspection command. Link directly to an entry with `#service-<id>`. All entries are present without JavaScript. The build reads only the public catalogue for this list.
 
-The **Works with** section on the home page lists the same entries, grouped by category and labelled by how each one connects. `catalogue.mjs` maps each category to a group, and the build stops on a category without one. The featured boat line appears only when the catalogue holds the built-in `boat` connector. The build stops if that entry loses its `driver` or `boat-ci` leaves GitHub Actions.
+The **Works with** section on the home page lists the same entries, grouped by category and labelled by how each one connects. `catalogue.mjs` maps each category to a group, and the build stops on a category without one. Every entry looks the same, so no service gets its own card.
 
 ## Deploy
 

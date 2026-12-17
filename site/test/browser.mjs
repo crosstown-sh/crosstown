@@ -28,7 +28,7 @@ try{
       await p.screenshot({path:join(process.env.XT_TEST_SCREENSHOTS,'xt-'+name+'.png')});
   };
   async function fits(p=page){
-    const overflow=await p.evaluate(()=>[...document.querySelectorAll('header,.hero h1,.actions a,.commands,.command,.qrow>*,.guide,.columns,footer,.segmented,.queue,.works-head,.works-featured,.works-group,.chips')].filter(e=>{
+    const overflow=await p.evaluate(()=>[...document.querySelectorAll('header,.hero h1,.actions a,.commands,.command,.qrow>*,.guide,.columns,footer,.segmented,.queue,.works-head,.works-group,.chips')].filter(e=>{
       const rect=e.getBoundingClientRect();
       return rect.left<-.5 || rect.right>innerWidth+.5 || e.scrollWidth>e.clientWidth+1;
     }).map(e=>e.className||e.textContent.slice(0,32)));

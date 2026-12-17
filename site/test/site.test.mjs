@@ -197,11 +197,10 @@ test('the home page lists every catalogue connection once, by how it connects',(
     assert.equal(chip.reach,reachOf(entry),chip.id);
   }
   assert(section.includes('See all '+entries.length+' connections'));
-  assert.equal(section.includes('works-featured'),entries.some(e=>e.id==='boat'));
   assert.doesNotMatch(section,/<img|<svg|logo|\bfree\b|fast|cheap|price|certified|partner/i);
 });
 
-test('the Works with section features boat only when the catalogue has its built-in connector',()=>{
+test('the Works with section lists every connection the same way',()=>{
   const fixture=[
     {id:'local',title:'This computer',kind:'local',category:'Local',summary:'Run commands in your current workspace.'},
     {id:'aws',cloud:'ec2',title:'Amazon EC2',kind:'ssh',category:'Cloud hosts',summary:'Use your existing EC2 instance over SSH.'},
@@ -217,20 +216,13 @@ test('the Works with section features boat only when the catalogue has its built
     ['aws','Existing machines over SSH'],
     ['external','Needs an adapter you install'],
   ]);
-  assert.match(html,/Your machine first, then boat\./);
-  assert.match(html,/you don’t need to install an adapter\. boat CI runners work through GitHub Actions\./);
-  assert(html.includes('<a href="/docs/connections/#service-boat">Set up boat →</a>'));
-  assert(html.includes('<a href="/docs/connections/#service-boat-ci">Set up boat CI →</a>'));
+  // No service gets its own card or a highlighted chip.
+  assert.equal(new Set(Array.from(html.matchAll(/<li><a([^>]*)>/g),m=>m[1].replace(/href="[^"]*"/,''))).size,1);
+  assert.doesNotMatch(html.replace(/<ul class="chips">[\s\S]*?<\/ul>/g,''),/boat/);
   assert.match(html,/Clouds and sandboxes <span>2<\/span>/);
   assert.match(html,/See all 5 connections/);
-  // Without the boat connector there is no featured line to link to a missing entry.
-  const plain=worksWith(escape,fixture.filter(s=>s.id!=='boat'));
-  assert.doesNotMatch(plain,/works-featured|#service-boat"|Sandboxes|sandboxes/);
-  assert(plain.includes('#service-boat-ci'));
-  assert.doesNotMatch(worksWith(escape,fixture.slice(0,3)),/boat/);
-  // The build stops when a claim on the page would be false or an entry would be left out.
-  assert.throws(()=>worksWith(escape,fixture.map(s=>s.id==='boat'?{...s,driver:undefined}:s)),/built-in boat connector/);
-  assert.throws(()=>worksWith(escape,fixture.map(s=>s.id==='boat-ci'?{...s,kind:'circleci'}:s)),/GitHub Actions route/);
+  assert.doesNotMatch(worksWith(escape,fixture.filter(s=>s.id!=='boat')),/Sandboxes|sandboxes/);
+  // The build stops when an entry would be left out.
   assert.throws(()=>worksWith(escape,[...fixture,{id:'mainframe',title:'Mainframe',kind:'ssh',category:'Mainframes',summary:''}]),/Works with group for Mainframes/);
 });
 

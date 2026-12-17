@@ -72,12 +72,6 @@ const link=id=>'/docs/connections/#service-'+id;
 
 export function worksWith(escape,entries=services){
   entries.forEach(check);
-  const byId=new Map(entries.map(s=>[s.id,s]));
-  const boat=byId.get('boat'),boatCi=byId.get('boat-ci');
-  // The featured line says boat needs no adapter and boat CI uses GitHub Actions. Stop if either stops being true.
-  if(boat && !(boat.kind==='external' && boat.driver==='boat'))throw Error('The boat line needs the built-in boat connector');
-  if(boatCi && boatCi.kind!=='github')throw Error('The boat CI line needs a GitHub Actions route');
-  const featured=new Set(boat?['boat','boat-ci']:[]);
   const placed=new Set();
   const columns=groups.map(([key,title,categories])=>{
     const members=entries.filter(s=>categories.includes(s.category));
@@ -86,25 +80,19 @@ export function worksWith(escape,entries=services){
       const items=members.filter(s=>!placed.has(s.id) && matches(s));
       items.forEach(s=>placed.add(s.id));
       return items.length?`<p class="reach">${escape(label)}</p><ul class="chips">${items.map(({id,title})=>
-        `<li><a href="${link(id)}"${featured.has(id)?' class="featured"':''}>${escape(title)}</a></li>`).join('')}</ul>`:'';
+        `<li><a href="${link(id)}">${escape(title)}</a></li>`).join('')}</ul>`:'';
     });
     const name=key==='clouds' && members.some(s=>s.category==='Sandboxes')?'Clouds and sandboxes':title;
     return `<div class="works-group"><h3 id="works-${key}">${escape(name)} <span>${members.length}</span></h3>${rows.join('')}</div>`;
   });
   const missing=entries.filter(s=>!placed.has(s.id));
   if(missing.length)throw Error('Add a Works with group for '+[...new Set(missing.map(s=>s.category))].join(', '));
-  const callout=boat?`<div class="works-featured">
-      <div class="eyebrow"><i class="dot"></i>Built in</div>
-      <h3 id="works-boat">Your machine first, then ${escape(boat.title)}.</h3>
-      <p>Crosstown prefers your own machines. If you give ${escape(boat.title)} automatic placement, the next job can go to a sandbox when they are busy. Each sandbox is rented for one job with your own ${escape(boat.title)} API key, and you don’t need to install an adapter.${boatCi?' '+escape(boatCi.title)+' runners work through GitHub Actions.':''}</p>
-      <div class="works-links"><a href="${link('boat')}">Set up ${escape(boat.title)} →</a>${boatCi?`<a href="${link('boat-ci')}">Set up ${escape(boatCi.title)} →</a>`:''}</div>
-    </div>`:'';
   return `<section id="works-with" class="wrap works" aria-labelledby="works-title">
-  <div class="works-head${boat?'':' plain'}"><div class="section-heading">
+  <div class="works-head"><div class="section-heading">
     <div class="eyebrow">Works with</div>
     <h2 id="works-title">Start with your machine.<br>Add what you already use.</h2>
     <p>Crosstown sends builds and tests to this computer, your other machines, your CI runners and the clouds below. Choose one to see what it needs.</p>
-  </div>${callout}</div>
+  </div></div>
   <div class="works-groups">${columns.join('')}</div>
   <a class="works-all" href="/docs/connections/#library">See all ${entries.length} connections →</a>
 </section>`;
