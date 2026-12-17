@@ -14,9 +14,9 @@ Every asset has a fixed name with no version in it, so `https://github.com/cross
 | `SHA256SUMS.sig` | Raw Ed25519 signature over `crosstown/sha256sums/v1`, a zero byte, then `SHA256SUMS`. OpenSSL 3 checks it. |
 | `SHA256SUMS.sshsig` | SSH signature over `SHA256SUMS` in namespace `crosstown-release`. `ssh-keygen -Y verify` checks it. |
 | `desktop-macos-aarch64.json`, `desktop-macos-x86_64.json`, `desktop-linux-aarch64.json`, `desktop-linux-x86_64.json` | Signed [update manifests](updates.md) for the `desktop` channel, one per platform. |
+| 64-character hexadecimal names | The update objects: each file in an app, named by its SHA-256. Platforms share identical files. |
 
 `Credits.txt` holds Crosstown's MIT and Apache 2.0 licence texts, then the licences of the fonts, the Rust standard library, musl and every Rust crate compiled into that package. `tray/credits.py` builds it from `cargo metadata`, so packaging needs network access or the crate sources for every platform in the package already cached.
-| 64-character hexadecimal names | The update objects: each file in an app, named by its SHA-256. Platforms share identical files. |
 
 `xt update install --desktop --channel desktop --source https://github.com/crosstown-sh/crosstown/releases/latest/download/` works with this flat layout. GitHub answers each download with a redirect to the tagged release and another to `release-assets.githubusercontent.com`. The client follows up to four redirects, all over HTTPS, and sends no credentials. Integrity comes from the signatures and digests, not the host.
 
@@ -70,7 +70,7 @@ Add these to the `release` environment.
 
 The Account Holder can export the certificate from Keychain Access on the Mac that holds it: select the **Developer ID Application** identity with its key, choose **Export** and save a `.p12`. Create the API key under **App Store Connect → Users and Access → Integrations**. The workflow puts the certificate in a temporary keychain on the runner and deletes it at the end of the job.
 
-The workflow uses `ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-15` and `macos-15-intel` runners. Check that the organisation's plan provides them for a private repository, or make the repository public first.
+The workflow uses `ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-15` and `macos-15-intel` runners. All four are [standard GitHub-hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), which are free for a public repository and need no larger-runner plan.
 
 ### 3. Create the Homebrew tap
 

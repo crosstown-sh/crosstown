@@ -1,4 +1,4 @@
-# Crosstown desktop preview
+# Crosstown desktop app
 
 The [traffic light](../assets/Crosstown.icon/Assets/signal.svg) identifies the workspace, browser tab and app. The macOS menu uses a monochrome version that follows the system tint.
 
@@ -14,12 +14,10 @@ Choose **Connections…** to [discover, add, test, edit and disconnect providers
 
 For a release, use `brew install --cask crosstown-sh/tap/crosstown` or the install script. [Install](../README.md#install) and [Remove Crosstown](../README.md#remove-crosstown) cover both. The steps below install a ZIP by hand.
 
-A separate Intel Mac build from [Build all four desktop archives](#build-all-four-desktop-archives) also runs under Rosetta for local testing. It has an ad hoc signature. Keep the signed Apple Silicon download separate.
+Each ZIP on the [latest release](https://github.com/crosstown-sh/crosstown/releases/latest) contains **Crosstown.app** with the menu, dashboard, `xt` and `xtd`. It needs no Rust installation. Choose `Crosstown-macOS-arm64.zip` for Apple silicon or `Crosstown-macOS-x64.zip` for an Intel Mac. Both are signed by TINY TIGER STUDIO LIMITED and notarised by Apple. Check the ZIP against the release's signed `SHA256SUMS` first. Builds you [package yourself](#build-all-four-desktop-archives) have an ad hoc signature. Keep macOS protections enabled.
 
-The Apple Silicon preview ZIP contains **Crosstown.app** with the menu, dashboard, `xt` and `xtd`. It needs no Rust installation. Choose `Crosstown-0.1.0-macOS-arm64.zip` for the private Developer ID build signed by TINY TIGER STUDIO LIMITED and notarised by Apple. Its SHA-256 is `cf499b43d32b0edfa606549d63472dc9b33faf87fcb032852091cf0936228ce4`. The separate `-preview.zip` build uses an ad hoc signature. Keep macOS protections enabled.
-
-1. Unzip a trusted preview and move **Crosstown.app** into **Applications**. Keep older copies in place until their jobs finish.
-2. Launch Crosstown and open **Connections** from the traffic light menu. On a new workspace, choose **This computer**, name it `here`, choose two slots and automatic placement, review and save. On the older notarised build, use **Workspace setup and shims** and **Add target** instead.
+1. Unzip the download and move **Crosstown.app** into **Applications**. Keep older copies in place until their jobs finish.
+2. Launch Crosstown and open **Connections** from the traffic light menu. On a new workspace, choose **This computer**, name it `here`, choose two slots and automatic placement, review and save.
 3. Use **Open workspace** for the live queue and output. For terminal use, choose **Copy Terminal setup for xt**, paste into a new shell and press Return. It sets the path for this shell using the app’s location. Check `xt targets` before sending work.
 
 Finder uses your default workspace. Terminal-specific configuration overrides only apply when the app inherits them. Launching the app leaves CLI links, shell profiles and services unchanged. To remove the app, first stop any login service or shims you enabled from it. Quit the app and move the bundle to the Trash. The queue, settings and run history remain separate.
@@ -28,7 +26,7 @@ Finder uses your default workspace. Terminal-specific configuration overrides on
 
 For a release, `curl -fsSL https://crosstown.sh/install | sh` checks the signed checksums and makes a managed installation with an **Updates** menu. [Remove Crosstown](../README.md#remove-crosstown) covers removal. The steps below install an archive by hand.
 
-Check `uname -m` and choose ARM64 for `aarch64` or x86-64 for `x86_64`. Obtain the corresponding portable preview from a trusted source. These private Linux archives are unsigned. Compare the archive digest with an independent trusted copy before extraction. Do not extract over another installation.
+Check `uname -m` and choose ARM64 for `aarch64` or x86-64 for `x86_64`. Download `Crosstown-linux-arm64.tar.gz` or `Crosstown-linux-x64.tar.gz` from the [latest release](https://github.com/crosstown-sh/crosstown/releases/latest) with `SHA256SUMS` and `SHA256SUMS.sshsig`. [Check the signature and the archive digest](https://crosstown.sh/docs/#get-the-linux-app) before extraction. Do not extract over another installation.
 
 1. Extract into a new directory you control. Keep `Crosstown/bin` and `Crosstown/libexec` together. No root access, package manager or compiler is needed.
 2. Open a new Bash terminal in the extracted `Crosstown` directory. Run `sha256sum -c SHA256SUMS`. Stop on any error. Then run `export PATH="$PWD/bin:$PATH"` and `xt --version`.
@@ -36,7 +34,7 @@ Check `uname -m` and choose ARM64 for `aarch64` or x86-64 for `x86_64`. Obtain t
 4. Run `xt-tray` on your desktop. For browser access alone, use `xt ui` for a read-only dashboard or `xt ui --connections` to set up a target. Keep the link private. The tray needs a compatible desktop host as described under [Platforms](#platforms).
 5. For SSH, the matching helper for the other Linux architecture is in `libexec/crosstown`. Review `xt doctor --ssh --offline` before sending work. A target's explicit `xtd_path` still takes priority. The extra helper is a data file with mode `0644`. If extraction used a restrictive umask, verify its checksum and restore that mode before using it.
 
-To remove the portable preview, finish jobs, remove login services and shims enabled from this installation, and quit the tray. Delete only that extracted directory. The workspace remains separate. The receipt-based installer below is a different developer workflow.
+To remove a portable copy, finish jobs, remove login services and shims enabled from this installation, and quit the tray. Delete only that extracted directory. The workspace remains separate. The receipt-based installer below is a different developer workflow.
 
 ## Updates
 
@@ -44,7 +42,7 @@ A [managed desktop installation](updates.md#update-the-whole-desktop-app) includ
 
 ## Terminal link
 
-The Connections builds have an optional **Terminal link** menu. The earlier notarised Mac ZIP predates this feature. Move the app to a permanent location before linking. Choose **Link xt in ~/.local/bin** or run `xt-tray --link-xt` from this installation. Only `xt` gets a link. It finds `xtd` alongside the actual client.
+The app has an optional **Terminal link** menu. Move the app to a permanent location before linking. Choose **Link xt in ~/.local/bin** or run `xt-tray --link-xt` from this installation. Only `xt` gets a link. It finds `xtd` alongside the actual client.
 
 Check `command -v xt` in a fresh shell. The link works if `~/.local/bin` is on PATH ahead of any other copy. The app leaves shell profiles alone. It refuses to replace another file or a dangling link. It also checks that `.local` and `bin` are directories owned by the home directory owner without group or world write access.
 
