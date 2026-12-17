@@ -1,6 +1,6 @@
 # Standalone threat model
 
-Working review of the standalone product. It covers the local client, daemon, browser, shims, SSH helpers and external adapters. A design requirement below is a release gate until there is implementation and evidence. No independent security assessment has been completed here.
+Working review of the standalone product. It covers the local client, daemon, browser, shims, SSH helpers and external adapters. A design requirement below is a goal until there is implementation and evidence for it. No independent security assessment has been completed yet.
 
 ## What needs protection
 
@@ -136,7 +136,7 @@ The default is 256 rounds per sample. The longer run tries 900,000 mutations plu
 
 These tests check frame handling and decoding before signature verification, target capacity, repository identity, bounded diagnostics, valid usage totals, machine identities and private executor inventories. They do not cover every field, provider response or protocol. Continue with coverage-guided fuzzing, transport and authentication tests, and independent review.
 
-## Evidence required for release
+## Evidence still to gather
 
 * Trace each admission, revocation, cleanup and refusal across CLI, MCP, browser, shim and worker boundaries. Include recovery after disconnection and stale state. Record the build, OS, fixture and residual access.
 * Repeat the [offline parser checks](#offline-parser-checks) for release candidates. Extend coverage to remaining parsers and preserve synthetic regression cases without customer data.

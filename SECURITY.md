@@ -37,4 +37,4 @@ Out of scope:
 - providers that Crosstown connects to, such as GitHub, CircleCI, AWS and Oracle Cloud. Report those to the provider.
 - commands you choose to run on a machine you control. A target runs what its configuration allows, as described in the [threat model](docs/threat-model.md).
 
-The [threat model](docs/threat-model.md) describes what Crosstown protects and which design requirements are still release gates.
+The [threat model](docs/threat-model.md) describes what Crosstown protects and what still needs evidence or review.
