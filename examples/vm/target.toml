@@ -1,0 +1,8 @@
+kind = "vm"
+provider = "lab"
+image = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+runtime = "vm"
+egress = []
+slots = 1
+auto = false
+tags = ["pool=disposable"]

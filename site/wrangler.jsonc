@@ -1,0 +1,21 @@
+// The public site is a Cloudflare Worker that serves static files from dist.
+// worker.mjs runs first: it redirects HTTP and www to https://crosstown.sh.
+// Deploy with `npm run deploy`, which builds first. See README.md.
+{
+  "name": "crosstown-site",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash"
+  },
+  "routes": [
+    { "pattern": "crosstown.sh", "custom_domain": true },
+    { "pattern": "www.crosstown.sh", "custom_domain": true }
+  ],
+  "workers_dev": false,
+  "preview_urls": false
+}

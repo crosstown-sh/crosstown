@@ -1,0 +1,5 @@
+# Shared provider body for xt add --provider-from.
+# Use the absolute path to your trusted Docker client and a local socket.
+[container]
+client = "/usr/bin/docker"
+socket = "/var/run/docker.sock"

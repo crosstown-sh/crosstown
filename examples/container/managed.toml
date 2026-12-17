@@ -1,0 +1,21 @@
+# Complete, isolated XT_CONFIG example. Set the paths and replace both
+# pins with trusted release values before running a command.
+[providers.desktop.container]
+client = "/usr/bin/docker"
+socket = "/var/run/docker.sock"
+
+[[providers.desktop.container.sources]]
+repository = "registry.example/team/runner"
+image = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+manifest = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+arch = "arm64"
+
+[targets.guest]
+kind = "container"
+provider = "desktop"
+image = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+image_manifest = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+runtime = "container"
+egress = []
+slots = 1
+auto = false

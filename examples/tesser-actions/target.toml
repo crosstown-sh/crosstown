@@ -1,0 +1,13 @@
+# Target body for xt add --from. Only for an enabled organisation.
+kind = "github"
+provider = "tesser"
+repo = "example/project"
+runs_on = "tesser-2vcpu-no-snapshot"
+auto = false
+slots = 1
+arch = "x64"
+tags = ["image=ubuntu-24.04", "vcpus=2"]
+max_job_minutes = 30
+# Increase only after reconciling the external account and its spending controls.
+included_minutes = 0
+minute_rate = 1

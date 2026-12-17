@@ -1,0 +1,40 @@
+[Unit]
+Description=Crosstown paired VM worker
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=notify
+DynamicUser=yes
+User=xt-worker
+StateDirectory=crosstown-worker
+StateDirectoryMode=0700
+UMask=0077
+WorkingDirectory=/var/lib/crosstown-worker
+Environment=HOME=/var/lib/crosstown-worker
+Environment=PATH=/usr/bin:/bin
+Environment=XT_STATE_DIR=/var/lib/crosstown-worker/state
+LoadCredentialEncrypted=device:/etc/crosstown-worker/device.cred
+LoadCredential=worker.toml:/etc/crosstown-worker/worker.toml
+LoadCredential=vm.toml:/etc/crosstown-worker/vm.toml
+ExecStart=/usr/local/lib/crosstown/xtd worker-service
+SupplementaryGroups=kvm
+DevicePolicy=closed
+DeviceAllow=/dev/kvm rw
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectControlGroups=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+PrivateTmp=yes
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+LimitCORE=0
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec=45s
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target

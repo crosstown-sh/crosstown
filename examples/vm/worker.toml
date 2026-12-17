@@ -1,0 +1,11 @@
+# A target fragment for xt add. Set the digest and the worker address.
+kind = "ssh"
+host = "builder@worker.example"
+work_dir = "/srv/crosstown-trial"
+worker_queue = true
+runtime = "vm"
+image = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+egress = []
+slots = 1
+auto = false
+tags = ["pool=disposable"]

@@ -1,0 +1,46 @@
+// All IDs are local to this application. No platform SDK headers needed.
+LANGUAGE 9, 1
+1 ICON "Crosstown.ico"
+1 24 "app.manifest"
+
+101 DIALOGEX 0, 0, 290, 142
+STYLE 0x80C808C8
+CAPTION "Crosstown"
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    ICON            1, -1, 12, 12, 22, 22
+    LTEXT           "Connect to a workspace", -1, 44, 11, 233, 12
+    LTEXT           "Run xt ui in your trusted environment. Paste the private link for the console on this computer.", -1, 44, 27, 233, 24
+    LTEXT           "&Private console link", -1, 12, 57, 260, 10
+    EDITTEXT        1001, 12, 69, 266, 15, 0x508100A0
+    LTEXT           "Anyone with the link has its permissions. Crosstown won't save it.", -1, 12, 89, 266, 20
+    DEFPUSHBUTTON   "Connect", 1, 156, 114, 59, 16
+    PUSHBUTTON      "Cancel", 2, 219, 114, 59, 16
+END
+
+1 VERSIONINFO
+ FILEVERSION @NUMBERS@
+ PRODUCTVERSION @NUMBERS@
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0
+ FILEOS 0x40004L
+ FILETYPE 1
+ FILESUBTYPE 0
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "Crosstown workspace client\0"
+            VALUE "FileVersion", "@VERSION@\0"
+            VALUE "InternalName", "xt-tray\0"
+            VALUE "OriginalFilename", "xt-tray.exe\0"
+            VALUE "ProductName", "Crosstown\0"
+            VALUE "ProductVersion", "@VERSION@\0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

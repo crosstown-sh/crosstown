@@ -1,0 +1,12 @@
+# On a paired client, use the worker device key and the approved image ID.
+kind = "xtd"
+host = "relay://192.168.1.42:45000"
+worker_device = "WORKER_DEVICE_PUBLIC_KEY"
+work_dir = "/var/lib/crosstown-worker/work"
+worker_queue = true
+runtime = "vm"
+image = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+egress = []
+slots = 1
+auto = false
+tags = ["pool=disposable"]

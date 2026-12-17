@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Stands in for ssh to a rented machine: refused while the fake provider has it
+# stopped (a "down" file beside the fake lease's), otherwise the fake ssh.
+vm=$(sed -n 's/^lease = "bash [^ ]* \(.*\)"$/\1/p' "$XT_CONFIG" | head -1)
+if [ -n "$vm" ] && [ -e "$vm/down" ]; then
+	echo "ssh: connect to host vm port 22: Connection refused" >&2
+	exit 255
+fi
+# The machine's clock: how long it has been up is <vm>/uptime, which the fake
+# provider resets at each start.
+[ -n "$vm" ] && set -- "${@//\/proc\/uptime/$vm/uptime}"
+exec "$(dirname "$0")/fake-ssh" "$@"

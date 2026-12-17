@@ -1,0 +1,14 @@
+# On the worker, replace these placeholders with public keys from xt device status.
+admin = "ADMIN_SIGNING_PUBLIC_KEY"
+target = "studio"
+relay = "192.168.1.42:45000"
+allow_keys = ["CALLER_DEVICE_PUBLIC_KEY"]
+allow_agents = false
+
+[queue]
+slots = 1
+minimum_runtime = "vm"
+# Optional UTC interval and owner checks
+# hours = "19:00-08:00"
+# idle_for = "10m"
+# on_battery = false

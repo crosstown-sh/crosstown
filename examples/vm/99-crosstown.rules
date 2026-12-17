@@ -1,0 +1,1 @@
+SUBSYSTEM=="virtio-ports", ATTR{name}=="org.crosstown.job.1", SYMLINK+="virtio-ports/org.crosstown.job.1", GROUP="xtguest", MODE="0660"

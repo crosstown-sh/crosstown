@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Share a machine · Crosstown Docs</title><meta name="description" content="Crosstown documentation for share a machine.">
+  <meta name="theme-color" content="#101110"><link rel="icon" type="image/svg+xml" href="/assets/signal.svg">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/inter.woff2">
+  <link rel="stylesheet" href="/assets/style.css"><script type="module" src="/assets/docs.js"></script>
+  </head><body class="manual"><a href="#main" class="skip">Skip to content</a>
+  <header class="wrap"><a class="brand" href="/"><span><img src="/assets/signal.svg" alt=""></span>crosstown</a><nav aria-label="Main"><a href="/#queue">How it works</a><a href="/docs/">Docs</a><a href="/#cloud">Cloud</a></nav>
+    <a class="outline" href="/#queue">Try the queue <span>↗</span></a></header>
+  <main id="main"><div class="wrap columns"><aside><label class="search"><span>⌕</span><input type="search" aria-label="Search documentation" placeholder="Search docs"><kbd>/</kbd></label>
+  <nav aria-label="Guide topics"><b>Getting started</b><a href="/docs/" >Quickstart</a><a href="/docs/sharing/" aria-current="page">Share a machine</a><a href="/docs/shims/" >Use shell shims</a><b>Routing</b><a href="/docs/targets/" >Connect a worker</a><a href="/docs/tags/" >Match capabilities</a><a href="/docs/software/" >Check installed tools</a><a href="/docs/toolchains/" >Tools on demand</a><a href="/docs/sessions/" >Hold a slot</a><b>Debugging</b><a href="/docs/logs/" >Search run logs</a><a href="/docs/monitor/" >Watch output</a><a href="/docs/results/" >Test results</a><b>Agents</b><a href="/docs/agents/" >Agent access</a><a href="/docs/mcp/" >Connect MCP</a><a href="/docs/rules/" >Agent guide</a><b>Usage</b><a href="/docs/allowance/" >Provider usage</a><b>Hosted</b><a href="/docs/cloud/" >Crosstown Cloud</a></nav><div id="matches" hidden></div></aside>
+  <article class="guide"><div class="eyebrow">Docs <span>/</span> Share a machine</div><h1 id="sharing-the-local-machine">Sharing the local machine</h1><p>Local and native SSH targets take either a number of slots or a table of class limits. The four counts below share a pool of six slots. An explicit <code>xt run</code> still takes a slot even when its class is <code>pass</code>.</p>
+<div class="sample"><div><span>toml</span><button class="copy">Copy</button></div><pre><code>[targets.here]
+kind = &quot;local&quot;
+slots = { build = 2, check = 1, test = 2, browser = 1 }
+reserve = { mem = &quot;1G&quot;, disk = &quot;10G&quot; }
+agent_max_wait = &quot;10m&quot;
+
+[intercept]
+tools = [&quot;just&quot;]</code></pre></div><p>Check <code>xt targets --probe here</code> before choosing a reserve. On macOS the memory figure counts free pages, so a large reserve can keep jobs waiting even when the OS could reclaim cached data. On Linux it uses available memory and takes cgroup v2 limits into account. Use <code>reserve.cpu</code> to leave cores free based on the one-minute load average. To request resources for one run, use <code>xt run -t here --need cpu:2 --need mem:1G --need disk:1G -- cargo test</code>. Sizes use powers of 1024. Reservations guide admission and do not enforce runtime limits.</p>
+<p>A first build, check, test or browser command runs alone in its class. After that, <code>xt</code> budgets the highest measured peak of the last five matching runs on this target. An explicit memory request overrides the estimate. A request too large for the machine is refused. A temporary shortage makes the request wait for two healthy readings. SSH resource requests, reserves and class limits require a matching <code>xtd</code>.</p>
+<p>Set <code>cache_key_files = [&quot;Cargo.lock&quot;]</code> on a machine target to prefer the free slot that last ran this workspace with the same dependencies. Paths are relative to the workspace root. Local runs hash the files at submission. Remote runs use Git blob IDs from the snapshot being sent. A missing input disables the exact match. The cache key guides routing only. A matching key never skips a command.</p>
+
+  <a class="next" href="/docs/shims/">Next · Use shell shims →</a></article></div></main><footer class="wrap"><a class="brand" href="/"><span><img src="/assets/signal.svg" alt=""></span>crosstown</a><nav><a href="/docs/">Documentation</a><a href="/docs/cloud/">Cloud</a><a href="/assets/credits.txt">Credits</a></nav></footer>
+  </body></html>

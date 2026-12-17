@@ -1,0 +1,192 @@
+# Re-sign the latest release's update manifests before they expire (docs/releasing.md).
+# A signed manifest expires 14 days after signing, so this runs weekly.
+#
+# The schedule runs on main, which can't read the release environment. It only
+# finds the latest published release and starts this workflow again on that
+# release's tag. The tag run checks the published packages against their signed
+# SHA256SUMS, signs new manifests from them with a higher sequence, and replaces
+# the four desktop-*.json assets. Packages, objects and SHA256SUMS stay as published.
+name: Refresh the update feed
+
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: refresh-feed-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  dispatch:
+    if: github.ref_type == 'branch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Start this workflow on the latest release's tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! tag=$(gh release view --json tagName --jq .tagName); then
+            echo "No published release yet. Nothing to refresh."
+            exit 0
+          fi
+          gh workflow run refresh-feed.yml --ref "$tag"
+          echo "Started the refresh on $tag."
+
+  prepare:
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      sequence: ${{ steps.check.outputs.sequence }}
+      sums: ${{ steps.check.outputs.sums }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check this is the latest release, and its signed checksums
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(gh release view --json tagName --jq .tagName)
+          if [ "$latest" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::$GITHUB_REF_NAME is not the latest published release ($latest). Only the latest is refreshed."
+            exit 1
+          fi
+          key=$(python3 -B scripts/release-key.py pinned site/install.sh)
+          if [ "$key" = UNSET ]; then
+            echo "::error::$GITHUB_REF_NAME has no release key pinned in site/install.sh"
+            exit 1
+          fi
+          sums="$RUNNER_TEMP/sums"
+          gh release download "$GITHUB_REF_NAME" --dir "$sums" --pattern SHA256SUMS --pattern 'SHA256SUMS.*'
+          python3 -B scripts/release-key.py verify "$key" "$sums"
+          {
+            echo "version=${GITHUB_REF_NAME#v}"
+            echo "sequence=$(date -u +%Y%m%d%H%M)"
+            # Each signing job checks its package against these verified digests.
+            python3 -B -c 'import json, sys
+          lines = open(sys.argv[1]).read().splitlines()
+          print("sums=" + json.dumps({name: digest for digest, name in (line.split("  ", 1) for line in lines)}))' \
+              "$sums/SHA256SUMS"
+          } >> "$GITHUB_OUTPUT"
+
+  feed:
+    needs: prepare
+    strategy:
+      matrix:
+        include:
+          - platform: macos-arm64
+            runner: macos-15
+            package: Crosstown-macOS-arm64.zip
+          - platform: macos-x64
+            runner: macos-15-intel
+            package: Crosstown-macOS-x64.zip
+          - platform: linux-x64
+            runner: ubuntu-24.04
+            package: Crosstown-linux-x64.tar.gz
+          - platform: linux-arm64
+            runner: ubuntu-24.04-arm
+            package: Crosstown-linux-arm64.tar.gz
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    environment: release
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      PLATFORM: ${{ matrix.platform }}
+      PACKAGE: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the published package and check it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED: ${{ fromJSON(needs.prepare.outputs.sums)[matrix.package] }}
+        run: |
+          out="target/release-$VERSION"
+          gh release download "$GITHUB_REF_NAME" --dir "$out" --pattern "$PACKAGE"
+          if [ -z "$EXPECTED" ]; then
+            echo "::error::SHA256SUMS has no entry for $PACKAGE"
+            exit 1
+          fi
+          echo "$EXPECTED  $out/$PACKAGE" | shasum -a 256 -c -
+      - name: Sign the update manifest
+        env:
+          XT_RELEASE_SEED: ${{ secrets.XT_RELEASE_SEED }}
+          XT_RELEASE_SEQUENCE: ${{ needs.prepare.outputs.sequence }}
+        run: |
+          export XT_RELEASE_SEED_FILE="$RUNNER_TEMP/release-seed"
+          (umask 077; printf '%s' "$XT_RELEASE_SEED" | python3 -c 'import base64, sys; sys.stdout.buffer.write(base64.b64decode(sys.stdin.read()))' > "$XT_RELEASE_SEED_FILE")
+          bash scripts/release.sh feed "$VERSION" "$PLATFORM"
+          rm -f "$XT_RELEASE_SEED_FILE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: manifest-${{ matrix.platform }}
+          path: target/release-${{ needs.prepare.outputs.version }}-work/feed-${{ matrix.platform }}/desktop-*.json
+          if-no-files-found: error
+          retention-days: 7
+
+  upload:
+    needs: [prepare, feed]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      SEQUENCE: ${{ needs.prepare.outputs.sequence }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: manifest-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/new
+      - name: Check the new manifests against the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' > "$RUNNER_TEMP/assets"
+          gh release download "$GITHUB_REF_NAME" --dir "$RUNNER_TEMP/current" --pattern 'desktop-*.json'
+          python3 -B - "$RUNNER_TEMP" <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          temp = Path(sys.argv[1])
+          assets = set((temp / "assets").read_text().split())
+          names = {f"desktop-{os_}-{cpu}.json" for os_ in ("macos", "linux") for cpu in ("aarch64", "x86_64")}
+          new = {p.name: json.loads(p.read_text())["release"] for p in (temp / "new").iterdir()}
+          if set(new) != names:
+              sys.exit(f"expected {sorted(names)}, got {sorted(new)}")
+          for name, release in sorted(new.items()):
+              old = json.loads((temp / "current" / name).read_text())["release"]
+              if release["version"] != os.environ["VERSION"] or str(release["sequence"]) != os.environ["SEQUENCE"]:
+                  sys.exit(f"{name} is {release['version']} sequence {release['sequence']}")
+              if int(release["sequence"]) <= int(old["sequence"]):
+                  sys.exit(f"{name} sequence {release['sequence']} is not above the published {old['sequence']}")
+              # A re-signed manifest must name only objects the release already has.
+              objects = [release["xt"], release["xtd"], *release.get("workers", {}).values(),
+                         *release.get("desktop", {}).get("files", {}).values()]
+              missing = {item["sha256"] for item in objects} - assets
+              if missing:
+                  sys.exit(f"{name} names objects the release doesn't have: {', '.join(sorted(missing))}")
+              print(f"{name}: sequence {old['sequence']} -> {release['sequence']}, {len(objects)} objects")
+          PY
+      - name: Replace the manifests on the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP"/new/desktop-*.json --clobber

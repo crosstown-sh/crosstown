@@ -1,0 +1,7 @@
+# On the worker, copy this to WORK_DIR/container.toml.
+# Replace the example with IDs already cached on that worker.
+images = ["sha256:0000000000000000000000000000000000000000000000000000000000000000"]
+
+[engine]
+client = "/usr/bin/docker"
+socket = "/var/run/docker.sock"

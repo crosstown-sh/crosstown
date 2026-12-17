@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Crosstown native worker queue v1",
+  "description": "xtd 1 queue WORK takes one JSON request line up to 4096 bytes, followed by '.' heartbeat bytes. It returns status lines. xtd 1 queue-signed WORK sends a Challenge first and accepts a SignedTicket in place of a Request. EOF withdraws an unclaimed place.",
+  "oneOf": [
+    {"$ref":"#/$defs/Request"},
+    {"$ref":"#/$defs/Challenge"},
+    {"$ref":"#/$defs/SignedTicket"},
+    {"$ref":"#/$defs/Status"}
+  ],
+  "$defs": {
+    "Bytes":{"type":"integer","minimum":0},
+    "Slot":{"type":"integer","minimum":1,"maximum":65536},
+    "Demand":{
+      "type":"object","additionalProperties":false,
+      "properties":{
+        "cpu":{"type":"integer","minimum":0,"maximum":4294967295},
+        "mem":{"$ref":"#/$defs/Bytes"},"disk":{"$ref":"#/$defs/Bytes"}
+      },
+      "required":["cpu","mem","disk"]
+    },
+    "Challenge":{
+      "type":"object","additionalProperties":false,"required":["turn"],
+      "properties":{"turn":{"type":"string","pattern":"^[a-f0-9]{32}$"}}
+    },
+    "SignedTicket":{
+      "type":"object","additionalProperties":false,"required":["request","signer","signature"],
+      "properties":{
+        "request":{"$ref":"#/$defs/Request"},
+        "signer":{"type":"string","pattern":"^[a-f0-9]{64}$"},
+        "signature":{"type":"string","pattern":"^[a-f0-9]{128}$"}
+      }
+    },
+    "Request":{
+      "type":"object","additionalProperties":false,
+      "properties":{
+        "version":{"const":1},
+        "id":{"type":"string","pattern":"^[a-zA-Z0-9_.-]{1,64}$"},
+        "turn":{"type":"string","pattern":"^[a-fA-F0-9]{32}$"},
+        "workspace":{"type":"string","pattern":"^[a-zA-Z0-9_.-]{1,255}$"},
+        "cache_key":{"type":["string","null"],"pattern":"^[a-fA-F0-9]{64}$"},
+        "agent":{"type":"boolean"},
+        "class":{"enum":["pass","test","build","check","browser"]},
+        "needs":{"$ref":"#/$defs/Demand"},
+        "peak":{"type":["integer","null"],"minimum":0},
+        "slots":{"$ref":"#/$defs/Slot"},
+        "runtime":{"enum":["container","vm"],"description":"Append after slots for guest tickets. Omit for host commands and leases."},
+        "vm_image":{"type":"string","pattern":"^sha256:[0-9a-f]{64}$","description":"Owner-approved raw disk digest. The worker looks up its resource requirements."}
+      },
+      "if":{"properties":{"runtime":{"const":"vm"}},"required":["runtime"]},
+      "then":{"required":["vm_image"],"properties":{"cache_key":{"type":"null"}}},
+      "else":{"not":{"required":["vm_image"]}},
+      "required":["version","id","turn","workspace","agent","class","needs","slots"]
+    },
+    "Status":{
+      "oneOf":[
+        {"type":"object","additionalProperties":false,"required":["state","slot"],
+         "properties":{"state":{"const":"ready"},"slot":{"$ref":"#/$defs/Slot"}}},
+        {"type":"object","additionalProperties":false,"required":["state","reason"],
+         "properties":{"state":{"enum":["waiting","refused"]},"reason":{"type":"string"}}}
+      ]
+    }
+  }
+}

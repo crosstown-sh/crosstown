@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Hold a slot · Crosstown Docs</title><meta name="description" content="Crosstown documentation for hold a slot.">
+  <meta name="theme-color" content="#101110"><link rel="icon" type="image/svg+xml" href="/assets/signal.svg">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/inter.woff2">
+  <link rel="stylesheet" href="/assets/style.css"><script type="module" src="/assets/docs.js"></script>
+  </head><body class="manual"><a href="#main" class="skip">Skip to content</a>
+  <header class="wrap"><a class="brand" href="/"><span><img src="/assets/signal.svg" alt=""></span>crosstown</a><nav aria-label="Main"><a href="/#queue">How it works</a><a href="/docs/">Docs</a><a href="/#cloud">Cloud</a></nav>
+    <a class="outline" href="/#queue">Try the queue <span>↗</span></a></header>
+  <main id="main"><div class="wrap columns"><aside><label class="search"><span>⌕</span><input type="search" aria-label="Search documentation" placeholder="Search docs"><kbd>/</kbd></label>
+  <nav aria-label="Guide topics"><b>Getting started</b><a href="/docs/" >Quickstart</a><a href="/docs/sharing/" >Share a machine</a><a href="/docs/shims/" >Use shell shims</a><b>Routing</b><a href="/docs/targets/" >Connect a worker</a><a href="/docs/tags/" >Match capabilities</a><a href="/docs/software/" >Check installed tools</a><a href="/docs/toolchains/" >Tools on demand</a><a href="/docs/sessions/" aria-current="page">Hold a slot</a><b>Debugging</b><a href="/docs/logs/" >Search run logs</a><a href="/docs/monitor/" >Watch output</a><a href="/docs/results/" >Test results</a><b>Agents</b><a href="/docs/agents/" >Agent access</a><a href="/docs/mcp/" >Connect MCP</a><a href="/docs/rules/" >Agent guide</a><b>Usage</b><a href="/docs/allowance/" >Provider usage</a><b>Hosted</b><a href="/docs/cloud/" >Crosstown Cloud</a></nav><div id="matches" hidden></div></aside>
+  <article class="guide"><div class="eyebrow">Docs <span>/</span> Hold a slot</div><h1 id="keeping-a-local-or-ssh-slot">Keeping a local or SSH slot</h1><p>Use a lease to keep the same slot and working directory between commands. A lease holds capacity even between runs. Use the same client version and state directory for all the callers sharing a queue. Older clients do not see idle reservations.</p>
+<div class="sample"><div><span>sh</span><button class="copy">Copy</button></div><pre><code>(
+  lease=$(xt lease -t laptop --ttl 1h --idle 15m) || exit 1
+  trap 'xt release &quot;$lease&quot;' EXIT
+  xt exec &quot;$lease&quot; -- cargo test --lib
+  xt exec &quot;$lease&quot; --sync -- cargo test --test integration
+)</code></pre></div><p>Each command gets a new <code>XT_RUN</code>, log, timeout and exit code. <code>XT_LEASE</code>, <code>XT_SLOT</code> and <code>XT_SLOT_DIR</code> stay the same. Local commands use the directory where you acquired the lease and see local changes immediately. Remote commands use the corresponding checkout directory or the worker directory for a <code>--no-source</code> lease. Use <code>--fetch</code>, <code>--out</code>, <code>--env</code> and <code>--timeout</code> as for <code>xt run</code>. Use <code>--tty</code> for an interactive command with a single terminal stream. Command setup runs each time. For shell variables that persist, use a session.</p>
+<p>A second simultaneous command on a busy lease exits 125. The idle clock starts again when the command finishes. The hard deadline starts at grant and stops even a running command. <code>xt release &lt;lease-id&gt;</code> cancels a busy command and waits for cleanup. If the client dies, the local supervisor stops the group. A waiting client or <code>xt reconcile</code> can then confirm cleanup. <code>xt unhold &lt;target&gt;</code> and the older <code>xt release &lt;target&gt;</code> both lift a target hold.</p>
+
+  <a class="next" href="/docs/logs/">Next · Search run logs →</a></article></div></main><footer class="wrap"><a class="brand" href="/"><span><img src="/assets/signal.svg" alt=""></span>crosstown</a><nav><a href="/docs/">Documentation</a><a href="/docs/cloud/">Cloud</a><a href="/assets/credits.txt">Credits</a></nav></footer>
+  </body></html>

@@ -1,0 +1,9 @@
+# Replace the placeholder with a full local Linux image ID.
+kind = "container"
+provider = "desktop"
+image = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+runtime = "container"
+egress = []
+slots = 1
+auto = false
+tags = ["pool=disposable"]

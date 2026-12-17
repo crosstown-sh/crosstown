@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Crosstown — Stop build traffic jams</title><meta name="description" content="Queue builds and tests from coding agents across local machines, workers and CI. Start locally on macOS or Linux.">
+  <meta name="theme-color" content="#101110"><link rel="icon" type="image/svg+xml" href="/assets/signal.svg">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/inter.woff2">
+  <link rel="stylesheet" href="/assets/style.css"><script type="module" src="/assets/home.js"></script>
+  </head><body class="landing"><a href="#main" class="skip">Skip to content</a>
+  <header class="wrap"><a class="brand" href="/"><span><img src="/assets/signal.svg" alt=""></span>crosstown</a><nav aria-label="Main"><a href="/#queue">How it works</a><a href="/docs/">Docs</a><a href="/#cloud">Cloud</a></nav>
+    <a class="outline" href="/docs/">Get started <span>↗</span></a></header>
+  <main id="main"><section class="hero wrap">
+  <div class="intro">
+    <div class="eyebrow"><i class="dot"></i>Traffic control for coding agents</div>
+    <h1>Stop build<br><span>traffic jams.</span></h1>
+    <p>Crosstown routes builds and tests across your machines and CI, so your laptop stays responsive even when four coding agents start at once.</p>
+    <div class="actions"><a class="primary" href="/docs/">Get the app <span>→</span></a><a class="quiet" href="#queue">Try the queue <span>↓</span></a></div>
+  </div>
+  <figure class="model">
+    <div class="scene" aria-hidden="true"><img src="/assets/junction.webp" alt="" fetchpriority="high"></div>
+    <figcaption><span>Each car is a command. A green light means a slot is free.</span>
+      <button class="play" aria-label="Pause traffic" hidden><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path class="pause" d="M4 3h3v10H4zM9 3h3v10H9z"/><path class="resume" d="M4 2l10 6-10 6z"/></svg></button>
+    </figcaption>
+  </figure>
+</section>
+<section id="queue" class="wrap band">
+  <div class="section-heading">
+    <div class="eyebrow">How it works</div>
+    <h2>Four agents. Two slots.</h2>
+    <p>Give your laptop two slots and the other jobs wait. Add a worker with two more slots to run all four commands at once.</p>
+    <div class="segmented" role="group" aria-label="Simulated machines"><button aria-pressed="true" data-slots="2">Laptop only</button><button aria-pressed="false" data-slots="4">Laptop + worker</button></div>
+    <p class="hint">This demo runs in your browser. It never runs a command on your machine.</p>
+  </div>
+  <div class="queue">
+    <div class="qbar"><strong><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m3 5 5 5-5 5m7 0h7"/></svg> Queue simulator</strong><button id="replay"><span>↻</span> Replay</button></div>
+    <div class="qtable"><div class="qrow labels"><span>Command</span><span>Target</span><span>Status</span></div>
+    <div id="jobs"></div></div>
+    <div class="qfoot"><span id="fleet-summary">2 slots</span><span id="result" aria-live="polite"></span></div>
+  </div>
+</section>
+<section id="workflow" class="wrap workflow">
+  <div class="eyebrow">In your terminal</div>
+  <h2>From the first command to the last log line.</h2>
+  <div class="steps">
+    <article><h3>Choose a machine</h3><p>Add this computer in the menu bar app and set a slot limit. Check its status from the terminal.</p><pre><code>xt targets</code></pre><a href="/docs/">Install Crosstown →</a></article>
+    <article><h3>Run your tests</h3><p>Call <code>xt</code> directly or let existing tools join the queue through opt-in shell shims.</p><pre><code>xt run -- cargo test</code></pre><a href="/docs/shims/">Try interception →</a></article>
+    <article><h3>Follow the output</h3><p>Watch active runs in the browser or search the last ten logs from your terminal.</p><pre><code>xt logs --recent 10 --search failed</code></pre><a href="/docs/logs/">Debug a run →</a></article>
+  </div>
+</section>
+<section id="cloud" class="wrap cloud">
+  <div><div class="eyebrow"><i class="dot amber"></i>Coming soon</div><h2>Crosstown Cloud</h2></div>
+  <div><p>Sign in from your phone or another computer to check your queue, follow running jobs and see which builds passed. Your team will be able to share workers and manage spending in the same dashboard.</p>
+  <p>Crosstown runs locally and pairs your machines directly. No account required.</p>
+  <a href="/docs/cloud/">What’s coming to Cloud →</a></div>
+</section>
+</main><footer class="wrap"><a class="brand" href="/"><span><img src="/assets/signal.svg" alt=""></span>crosstown</a><nav><a href="/docs/">Documentation</a><a href="/docs/cloud/">Cloud</a><a href="/assets/credits.txt">Credits</a></nav></footer>
+  </body></html>

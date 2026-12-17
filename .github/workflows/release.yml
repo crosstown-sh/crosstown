@@ -1,0 +1,261 @@
+# Build, sign and notarise a release from a v* tag, then save it as a draft
+# GitHub release. A person checks the draft and publishes it (docs/releasing.md).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: never
+  XT_BUILD_JOBS: '4'
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      sequence: ${{ steps.check.outputs.sequence }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the tag, versions and pinned release key
+        id: check
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          for manifest in Cargo.toml tray/Cargo.toml; do
+            found=$(python3 -B -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["package"]["version"])' "$manifest")
+            if [ "$found" != "$version" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match version $found in $manifest"
+              exit 1
+            fi
+          done
+          if [ "$(python3 -B scripts/release-key.py pinned site/install.sh)" = UNSET ]; then
+            echo "::error::Pin the release key in site/install.sh before tagging (docs/releasing.md)"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # One sequence for every platform's manifest in this release.
+          echo "sequence=$(date -u +%Y%m%d%H%M)" >> "$GITHUB_OUTPUT"
+
+  worker:
+    needs: prepare
+    strategy:
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      ARCH: ${{ matrix.arch }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust from rust-toolchain.toml and musl
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends musl-tools
+          rustup toolchain install || rustup show
+          rustup target add "$TARGET"
+      - name: Build the static worker
+        run: bash scripts/release.sh worker "$VERSION" "$ARCH"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: worker-${{ matrix.arch }}
+          path: target/release-${{ needs.prepare.outputs.version }}-work/workers/xtd-linux-${{ matrix.arch }}
+          if-no-files-found: error
+          retention-days: 7
+
+  macos:
+    needs: [prepare, worker]
+    strategy:
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+          - arch: x64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    environment: release
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: worker-*
+          merge-multiple: true
+          path: target/release-${{ needs.prepare.outputs.version }}-work/workers
+      - name: Install Rust from rust-toolchain.toml
+        run: rustup toolchain install || rustup show
+      - name: Load the Developer ID certificate into a temporary keychain
+        env:
+          APPLE_DEVELOPER_ID_P12: ${{ secrets.APPLE_DEVELOPER_ID_P12 }}
+          APPLE_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_P12_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/release.keychain-db"
+          password=$(openssl rand -hex 24)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          (umask 077; printf '%s' "$APPLE_DEVELOPER_ID_P12" | python3 -c 'import base64, sys; sys.stdout.buffer.write(base64.b64decode(sys.stdin.read()))' > "$RUNNER_TEMP/developer-id.p12")
+          security import "$RUNNER_TEMP/developer-id.p12" -k "$keychain" -P "$APPLE_DEVELOPER_ID_P12_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/developer-id.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+      - name: Build, sign with Developer ID, notarise and staple
+        env:
+          XT_MACOS_TEAM: ${{ vars.APPLE_TEAM_ID }}
+          APPLE_NOTARY_KEY_P8: ${{ secrets.APPLE_NOTARY_KEY_P8 }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: |
+          export APPLE_NOTARY_KEY_FILE="$RUNNER_TEMP/notary.p8"
+          (umask 077; printf '%s\n' "$APPLE_NOTARY_KEY_P8" > "$APPLE_NOTARY_KEY_FILE")
+          bash scripts/release.sh macos "$VERSION" "$ARCH"
+          rm -f "$APPLE_NOTARY_KEY_FILE"
+      - name: Sign the update manifest
+        env:
+          XT_RELEASE_SEED: ${{ secrets.XT_RELEASE_SEED }}
+          XT_RELEASE_SEQUENCE: ${{ needs.prepare.outputs.sequence }}
+        run: |
+          export XT_RELEASE_SEED_FILE="$RUNNER_TEMP/release-seed"
+          (umask 077; printf '%s' "$XT_RELEASE_SEED" | python3 -c 'import base64, sys; sys.stdout.buffer.write(base64.b64decode(sys.stdin.read()))' > "$XT_RELEASE_SEED_FILE")
+          bash scripts/release.sh feed "$VERSION" "macos-$ARCH"
+          rm -f "$XT_RELEASE_SEED_FILE"
+      - name: Remove the temporary keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/release.keychain-db" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-macos-${{ matrix.arch }}
+          path: |
+            target/release-${{ needs.prepare.outputs.version }}/Crosstown-macOS-${{ matrix.arch }}.zip
+            target/release-${{ needs.prepare.outputs.version }}-work/feed-macos-${{ matrix.arch }}/
+          if-no-files-found: error
+          retention-days: 7
+
+  linux:
+    needs: [prepare, worker]
+    strategy:
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    environment: release
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      ARCH: ${{ matrix.arch }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: worker-*
+          merge-multiple: true
+          path: target/release-${{ needs.prepare.outputs.version }}-work/workers
+      - name: Install Rust from rust-toolchain.toml and musl
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends musl-tools
+          rustup toolchain install || rustup show
+          rustup target add "$TARGET"
+      - name: Build the portable app
+        run: bash scripts/release.sh linux "$VERSION" "$ARCH"
+      - name: Sign the update manifest
+        env:
+          XT_RELEASE_SEED: ${{ secrets.XT_RELEASE_SEED }}
+          XT_RELEASE_SEQUENCE: ${{ needs.prepare.outputs.sequence }}
+        run: |
+          export XT_RELEASE_SEED_FILE="$RUNNER_TEMP/release-seed"
+          (umask 077; printf '%s' "$XT_RELEASE_SEED" | python3 -c 'import base64, sys; sys.stdout.buffer.write(base64.b64decode(sys.stdin.read()))' > "$XT_RELEASE_SEED_FILE")
+          bash scripts/release.sh feed "$VERSION" "linux-$ARCH"
+          rm -f "$XT_RELEASE_SEED_FILE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-linux-${{ matrix.arch }}
+          path: |
+            target/release-${{ needs.prepare.outputs.version }}/Crosstown-linux-${{ matrix.arch }}.tar.gz
+            target/release-${{ needs.prepare.outputs.version }}-work/feed-linux-${{ matrix.arch }}/
+          if-no-files-found: error
+          retention-days: 7
+
+  draft:
+    needs: [prepare, macos, linux]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: release
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: target
+      - name: Merge the feeds, write SHA256SUMS and sign it
+        env:
+          XT_RELEASE_SEED: ${{ secrets.XT_RELEASE_SEED }}
+        run: |
+          export XT_RELEASE_SEED_FILE="$RUNNER_TEMP/release-seed"
+          (umask 077; printf '%s' "$XT_RELEASE_SEED" | python3 -c 'import base64, sys; sys.stdout.buffer.write(base64.b64decode(sys.stdin.read()))' > "$XT_RELEASE_SEED_FILE")
+          bash scripts/release.sh assemble "$VERSION"
+          rm -f "$XT_RELEASE_SEED_FILE"
+      - name: Save a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          out="target/release-$VERSION"
+          {
+            echo "Install with \`brew install --cask crosstown-sh/tap/crosstown\` or \`curl -fsSL https://crosstown.sh/install | sh\`."
+            echo
+            echo "SHA256SUMS is signed with Crosstown's release key. To check a download by hand, see https://crosstown.sh/docs/."
+            echo
+            echo '```'
+            cat "$out/SHA256SUMS"
+            echo '```'
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+            --title "Crosstown $VERSION" --notes-file "$RUNNER_TEMP/notes.md" "$out"/*

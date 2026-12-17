@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Agent access · Crosstown Docs</title><meta name="description" content="Crosstown documentation for agent access.">
+  <meta name="theme-color" content="#101110"><link rel="icon" type="image/svg+xml" href="/assets/signal.svg">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/inter.woff2">
+  <link rel="stylesheet" href="/assets/style.css"><script type="module" src="/assets/docs.js"></script>
+  </head><body class="manual"><a href="#main" class="skip">Skip to content</a>
+  <header class="wrap"><a class="brand" href="/"><span><img src="/assets/signal.svg" alt=""></span>crosstown</a><nav aria-label="Main"><a href="/#queue">How it works</a><a href="/docs/">Docs</a><a href="/#cloud">Cloud</a></nav>
+    <a class="outline" href="/#queue">Try the queue <span>↗</span></a></header>
+  <main id="main"><div class="wrap columns"><aside><label class="search"><span>⌕</span><input type="search" aria-label="Search documentation" placeholder="Search docs"><kbd>/</kbd></label>
+  <nav aria-label="Guide topics"><b>Getting started</b><a href="/docs/" >Quickstart</a><a href="/docs/sharing/" >Share a machine</a><a href="/docs/shims/" >Use shell shims</a><b>Routing</b><a href="/docs/targets/" >Connect a worker</a><a href="/docs/tags/" >Match capabilities</a><a href="/docs/software/" >Check installed tools</a><a href="/docs/toolchains/" >Tools on demand</a><a href="/docs/sessions/" >Hold a slot</a><b>Debugging</b><a href="/docs/logs/" >Search run logs</a><a href="/docs/monitor/" >Watch output</a><a href="/docs/results/" >Test results</a><b>Agents</b><a href="/docs/agents/" aria-current="page">Agent access</a><a href="/docs/mcp/" >Connect MCP</a><a href="/docs/rules/" >Agent guide</a><b>Usage</b><a href="/docs/allowance/" >Provider usage</a><b>Hosted</b><a href="/docs/cloud/" >Crosstown Cloud</a></nav><div id="matches" hidden></div></aside>
+  <article class="guide"><div class="eyebrow">Docs <span>/</span> Agent access</div><h1 id="agents-and-spending-approvals">Agents and spending approvals</h1><p>After enrolment, issue each agent a key on the admin device. Capture the key privately and restrict its environment to the agent process. The example uses a group called <code>builders</code> and limits the grant to eight hours.</p>
+<div class="sample"><div><span>sh</span><button class="copy">Copy</button></div><pre><code>builder_key=$(xt agent new builder --targets builders --budget 5usd --expires 8h) || exit 1
+XT_KEY=&quot;$builder_key&quot; xt run -t builders --timeout 5m -- cargo test
+unset builder_key
+xt agent ls --json</code></pre></div><p>An agent can list, use and release its own leases and reattach to its own sessions. Members can inspect and release agent work. Agents cannot lift target holds. Keep other credentials out of the shell that supplies the agent key. These checks assume a trusted OS account and configuration. See the grant and session boundaries.</p>
+<p>Set <code>price_per_minute = &quot;0.01usd&quot;</code> on a CI target to put a price on one billable unit beyond its included allowance. This is an example, so use the actual rate for the account. The client reserves the maximum before dispatch. An unconfirmed receipt keeps its reservation. <code>xt agent ls</code> shows each key&#39;s settled and reserved amounts.</p>
+<p>For a CI target with a minimum billable duration, set <code>minimum_minutes = 10</code> in the same target table. A nonzero duration rounds up to whole minutes, with the minimum applied before the target&#39;s rate multiplier. A job confirmed never to have started costs zero. The spending request includes the minimum period. A change to that minimum invalidates a previous approval even when the maximum amount stays the same. <code>xt left TARGET --timeout 5m</code> shows any minimum and the maximum overage at the configured price. When checking several runs against the same pool, it applies the remaining allowance in the order listed.</p>
+<p>To issue repeatable grants, add an agent template to your user config. This example assumes <code>builders</code> already exists. The member and team sections are optional.</p>
+<div class="sample"><div><span>toml</span><button class="copy">Copy</button></div><pre><code>[agents.builder]
+targets = [&quot;builders&quot;]
+budget = &quot;5usd&quot;
+period = &quot;monthly&quot;
+
+[members.matt]
+devices = [&quot;local&quot;]
+team = &quot;tools&quot;
+budget = &quot;20usd&quot;
+
+[teams.tools]
+budget = &quot;50usd&quot;</code></pre></div><p>Use <code>xt agent new builder --expires 960h</code> to issue the configured grant. Explicit flags override the template. <code>--period monthly</code> resets the allowance at the start of each UTC month. The default is <code>lifetime</code>. Changing a template leaves existing signed keys unchanged.</p>
+<p>Member and team limits apply to paid CI jobs submitted directly and through an agent on the same billing device. Use <code>local</code> or the device&#39;s 64-character public key. Once members are configured, paid CI needs a member assignment and a price. Every client sharing a budget must use the same trusted configuration and state directory. Separate devices do not pool their ledgers. Oracle rental budgets remain separate.</p>
+<p>To ask before paid CI, pass <code>--paid ask</code>. Exceeding any applicable limit also requires a decision. In a member shell on the issuing device, use <code>xt ps</code> and <code>xt logs --placement &lt;run&gt;</code> to inspect the request. Use <code>xt approve &lt;run&gt;</code> or <code>xt approve &lt;run&gt; --deny</code>. Approval covers that run alone. Revoke a key with <code>xt agent revoke builder</code>.</p>
+<p>Agent credentials are scoped within the client and local service. A tool running as the same OS user still has that account&#39;s filesystem access. See agent grants and limits before enabling this for other callers.</p>
+<p>Use <code>xt usage --json</code> for current spending and pending reservations, or <code>xt usage --month 2026-12</code> for one UTC month. Combine both flags for JSON history. These reports use the local ledger and group the same runs by agent key, member, team, target and provider. Avoid adding across groups. They show warm-pool reservations and billed minutes separately within the totals. Shared Oracle sessions use their own currency and appear in plain <code>xt usage</code>. An open CI reservation reduces available funds across a month boundary until the charge settles in the start month. The plain <code>xt usage</code> command still checks provider usage.</p>
+
+  <a class="next" href="/docs/mcp/">Next · Connect MCP →</a></article></div></main><footer class="wrap"><a class="brand" href="/"><span><img src="/assets/signal.svg" alt=""></span>crosstown</a><nav><a href="/docs/">Documentation</a><a href="/docs/cloud/">Cloud</a><a href="/assets/credits.txt">Credits</a></nav></footer>
+  </body></html>

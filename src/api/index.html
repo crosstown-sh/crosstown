@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crosstown · Activity</title>
+<link rel="icon" type="image/svg+xml" href="/crosstown.svg">
+<link rel="stylesheet" href="/app.css">
+<script defer src="/app.js"></script>
+<script defer src="/connections.js"></script>
+<script defer src="/terminal.js"></script>
+<script defer src="/onboard.js"></script>
+<script defer src="/pairing.js"></script>
+</head>
+<body>
+<div id="workspace">
+<nav aria-label="Activity filters">
+<div class="brand">
+<img class="signal" src="/crosstown.svg" alt="" width="46" height="46">
+<strong>Crosstown</strong><span id="connection" role="status">Connecting</span>
+</div>
+<div id="location-label" class="eyebrow">Local workspace</div>
+<label class="search"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.5"/><path d="m10 10 4 4"/></svg>
+<input type="search" id="find" placeholder="Find a run…" aria-label="Search by command, workspace, agent, target or ID"><kbd>/</kbd></label>
+<select id="by-caller" aria-label="Filter runs by caller" hidden></select>
+<div class="nav-title">Activity</div>
+<div id="tabs" role="group" aria-label="Filter runs">
+<button data-filter="all" aria-pressed="true"><svg viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h8"/></svg><span>All runs</span><small></small></button>
+<button data-filter="running" aria-pressed="false"><svg viewBox="0 0 16 16"><path d="m4 2 9 6-9 6Z"/></svg><span>Running</span><small></small></button>
+<button data-filter="queued" aria-pressed="false"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4v4l3 2"/></svg><span>Queued</span><small></small></button>
+<button data-filter="failed" aria-pressed="false"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="m6 6 4 4m0-4-4 4"/></svg><span>Failed</span><small></small></button>
+<button data-filter="finished" aria-pressed="false"><svg viewBox="0 0 16 16"><path d="m2 8 4 4 8-8"/></svg><span>Finished</span><small></small></button>
+</div>
+<button id="connections-nav" aria-pressed="false" aria-controls="connections" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3" cy="8" r="2"/><circle cx="13" cy="3" r="2"/><circle cx="13" cy="13" r="2"/><path d="M5 8h3V3h3M8 8v5h3"/></svg>Connections<small id="connection-count"></small></button>
+<div id="target-nav"><div class="nav-title">By target</div><div id="by-target"></div></div>
+<footer><span class="eyebrow">Access</span><span id="mode"></span><small id="expiry" hidden></small></footer>
+</nav>
+<header><div class="crumbs"><span>Workspace</span><i>/</i><span class="in-activity">Activity</span><i class="in-activity">/</i><strong id="crumb" class="in-activity">All runs</strong><strong class="in-library">Connections</strong></div>
+<select id="mobile-target" aria-label="Filter by target"></select><span id="clock"></span><button id="new-work" aria-describedby="new-work-unlock">+ New work</button><small id="new-work-unlock" class="unlock" hidden></small></header>
+<main>
+<section id="activity" aria-label="Runs">
+<div class="strip"><span>Runs</span><small id="visible-count"></small><button id="clear-target" hidden></button><button id="search-logs" aria-expanded="false" aria-controls="log-filter" hidden>Search logs</button><button id="show-log" hidden>Show output</button></div>
+<form id="log-filter" role="search" aria-label="Search saved output across filtered runs" hidden>
+<input id="log-literal" type="search" aria-label="Text in saved logs" placeholder="Find text in saved logs…" required autocomplete="off" spellcheck="false">
+<button class="primary" id="log-scan">Search</button>
+<button type="button" id="log-stop" hidden>Stop</button>
+<button type="button" id="log-dismiss" aria-label="Close log search">✕</button>
+<small id="log-progress" role="status"></small>
+</form>
+<div id="timeline">
+<section id="metrics" aria-label="Activity totals"></section>
+<div id="first" hidden><div class="first-start"><div class="eyebrow">Get started</div><h1>Add your first target</h1><p>A target is a place where builds and tests run. Start with this computer, then add SSH hosts, CI services or cloud machines. You check every setting before it is saved.</p><div class="first-actions"><button id="first-add" class="primary" aria-describedby="first-unlock">Add this computer</button><button id="first-browse">Browse connections</button></div><p id="first-unlock" class="unlock" hidden></p></div>
+<section id="first-tailnet" aria-labelledby="first-tailnet-title" hidden><h2 id="first-tailnet-title"></h2><p id="first-tailnet-status" class="sub" role="status"></p><div id="first-machines" class="host-choices" hidden></div><button id="first-tailnet-add">Check and add</button><p id="first-tailnet-unlock" class="unlock" hidden></p></section></div>
+<div id="review-notice" hidden><button id="review-next"></button></div>
+<div id="tailnet-notice" hidden><button id="tailnet-next"></button></div>
+<div id="submissions" aria-label="Requests from this tab" aria-live="polite"></div>
+<div id="log-matches" role="region" aria-label="Matching logs" hidden></div>
+<div id="run-labels" class="row labels" aria-hidden="true"><span>Command</span><span>Status</span><span>Placement</span><span>Time</span></div>
+<div id="rows"></div>
+<p class="foot" id="count"></p>
+</div>
+<section id="watch" aria-label="Run output" hidden>
+<div class="watch-tools">
+<strong>Output</strong><span id="watch-state" role="status"></span>
+<button id="watch-auto" aria-pressed="true" title="Move to the next running command when this one finishes">Auto</button>
+<button id="watch-follow">Pause</button>
+<button id="watch-find" aria-label="Find in output" aria-expanded="false" aria-controls="watch-search">Find</button>
+<button id="watch-details">Details</button>
+<button id="watch-size" aria-label="Expand output" title="Expand output">⤢</button>
+<button id="watch-close" aria-label="Close output" title="Close output">✕</button>
+</div>
+<div class="watch-label"><span class="clip code" id="watch-command"></span><small class="clip" id="watch-location"></small></div>
+<div id="watch-search" hidden>
+<input type="search" id="watch-query" aria-label="Search recent output" placeholder="Search recent output" autocomplete="off" spellcheck="false">
+<button id="watch-full" aria-pressed="false" title="Find this text in the entire saved log">Full log</button>
+<small id="watch-hits" role="status"></small>
+<button id="watch-prev" aria-label="Previous match">↑</button><button id="watch-next" aria-label="Next match">↓</button>
+<button id="watch-end-search" aria-label="Close output search">✕</button>
+</div>
+<pre id="watch-text" tabindex="0" aria-label="Command output"></pre>
+<div id="watch-results" hidden tabindex="0" aria-label="Saved log matches" role="region"></div>
+<div id="watch-foot"><small class="clip" id="watch-info"></small><button id="watch-capture" hidden>Output capture</button><button id="watch-resume" hidden>Jump to latest ↓</button></div>
+</section>
+</section>
+<section id="connections" hidden aria-labelledby="library-title">
+<div class="library-wrap">
+<h1 id="library-title" tabindex="-1">Connections</h1>
+<p id="library-tip"></p>
+<p id="library-unlock" class="unlock" hidden></p>
+<p id="connection-result" role="status"></p>
+<div id="connection-requests"></div>
+<button id="library-targets" class="link-button" hidden></button>
+<button id="library-tailnet" hidden></button>
+<div class="library-row"><h2>Library <small id="library-size"></small></h2></div>
+<input id="library-query" type="search" placeholder="Search services or connection methods…" aria-label="Search connections" autocomplete="off">
+<div id="library-filters" role="group" aria-label="Service categories"></div>
+<div id="library-grid"></div>
+</div>
+</section>
+<aside aria-label="Workspace details">
+<div id="side-tabs" role="tablist" aria-label="Workspace details">
+<button role="tab" id="tab-targets" data-section="targets" aria-controls="side-targets" aria-selected="true">Targets<small id="target-count"></small></button>
+<button role="tab" id="tab-spending" data-section="spending" aria-controls="side-spending" aria-selected="false" tabindex="-1">Spending</button>
+<button role="tab" id="tab-devices" data-section="devices" aria-controls="side-devices" aria-selected="false" tabindex="-1">Devices</button>
+<button role="tab" id="tab-settings" data-section="settings" aria-controls="side-settings" aria-selected="false" tabindex="-1">Settings</button>
+</div>
+<div id="side-targets" role="tabpanel" aria-labelledby="tab-targets">
+<section class="panel" id="fleet" aria-label="Targets">
+<div class="panel-tools"><p id="fleet-note"></p><button id="add-target" aria-describedby="add-unlock">+ Add target</button></div>
+<p id="add-unlock" class="unlock" hidden></p>
+<div id="machines"></div>
+<p id="target-unlock" class="unlock" hidden></p>
+</section>
+<section class="panel" id="reservations" hidden><h2>Leases <small id="lease-count"></small></h2><div id="leases"></div></section>
+</div>
+<div id="side-spending" role="tabpanel" aria-labelledby="tab-spending" hidden>
+<section class="panel" id="budget" hidden>
+<h2>Spending <small>USD</small></h2>
+<div class="budget-tools">
+<select id="scope" aria-label="Group spending by">
+<option value="members">Members</option><option value="teams">Teams</option>
+<option value="agents">Agents</option><option value="targets">Targets</option><option value="providers">Providers</option>
+</select>
+<div class="stepper">
+<button id="earlier" aria-label="Previous month">‹</button><span id="period"></span><button id="later" aria-label="Next month">›</button>
+</div>
+</div>
+<div id="totals"></div>
+</section>
+<section class="panel" id="compute" hidden>
+<h2>Oracle compute <small id="compute-month"></small></h2>
+<div id="compute-balances"></div>
+</section>
+<section class="panel" id="usage-panel" hidden><h2>Usage <small id="month"></small></h2><div id="usage"></div></section>
+</div>
+<div id="side-devices" role="tabpanel" aria-labelledby="tab-devices" hidden>
+<section class="panel" id="devices"><h2>Devices <small id="roster-revision"></small></h2><div id="roster" class="item"></div>
+<div id="pair-actions" hidden><button id="pair-join">Join a roster</button><button id="pair-init">Create roster</button><button id="pair-approve">Approve device</button><button id="peer-check" hidden>Check device</button></div>
+<p id="pair-unlock" class="unlock" hidden></p></section>
+</div>
+<div id="side-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+<section id="interception" class="panel">
+<h2>Command interception</h2>
+<div class="item"><p>Queue builds and tests from a shell without changing your commands.</p>
+<button id="review-shims" class="control" aria-describedby="shim-unlock">Set up shims</button>
+<button id="choose-overflow" class="control" hidden>Worker overflow</button>
+<p id="shim-unlock" class="unlock" hidden></p></div>
+</section>
+<section id="login-queue" class="panel" hidden>
+<h2>Local queue at login</h2>
+<div class="item"><p>Keep the queue for this account ready when you sign in to this computer.</p>
+<button id="review-queue" class="control" aria-describedby="queue-unlock">Set up login queue</button>
+<p id="queue-unlock" class="unlock" hidden></p></div>
+</section>
+</div>
+</aside>
+</main>
+</div>
+<dialog id="runner-dialog" aria-labelledby="runner-title">
+<div class="eyebrow">Connections / GitHub Actions</div>
+<h2 id="runner-title"></h2>
+<div id="runner-steps"></div>
+<div class="choices"><button type="button" id="runner-close">Close</button></div>
+</dialog>
+<dialog id="connect-dialog" aria-labelledby="connect-title">
+<form id="connect-form" autocomplete="off">
+<div class="eyebrow" id="connect-route"></div>
+<h2 id="connect-title"></h2>
+<p id="connect-note"></p>
+<fieldset id="connect-fields"></fieldset>
+<div id="connect-review"></div>
+<p id="connect-error" role="alert"></p>
+<p id="connect-unlock" class="unlock" hidden></p>
+<div class="library-row"><button type="button" id="connect-close">Cancel</button><button type="button" id="connect-edit" hidden>Edit</button><button class="primary" id="connect-submit" aria-describedby="connect-unlock">Preview</button></div>
+</form>
+</dialog>
+<dialog id="queue-dialog" aria-labelledby="queue-title">
+<div class="eyebrow">Workspace / This computer</div>
+<h2 id="queue-title">Local queue at login</h2>
+<p>Keep xtd ready for your own commands when you sign in. It accepts no network jobs. Leave the app in its permanent location.</p>
+<dl id="queue-info"></dl>
+<details id="queue-definition" hidden><summary>Service definition</summary><pre tabindex="0"></pre></details>
+<p id="queue-note" role="status"></p>
+<div class="choices"><button id="queue-close">Close</button><button id="queue-refresh">Check again</button>
+<button id="queue-remove" hidden>Remove from login</button>
+<button id="queue-install" class="primary" hidden>Start at login</button></div>
+</dialog>
+<dialog id="shim-dialog" aria-labelledby="shim-title">
+<div class="eyebrow">Workspace / Command interception</div>
+<h2 id="shim-title">PATH shims</h2>
+<p id="shim-status" role="status"></p>
+<div id="shim-review" hidden>
+<dl id="shim-list"></dl>
+<details id="shim-routes" hidden><summary>Where commands can run</summary>
+<p>These matches use configured tags and connector features. The caller, project, measured tools and available slots are checked at run time.</p>
+<div id="shim-classes" class="route-classes"></div>
+</details>
+<details id="shim-capture" hidden>
+<summary>Output capture</summary>
+<p id="capture-impact"></p>
+<p>Applies to future intercepted commands in every shell using this configuration. Running jobs, existing logs and the shim switch stay unchanged.</p>
+<button id="capture-save"></button>
+</details>
+<button id="overflow-edit" hidden>Choose overflow workers</button>
+<details id="shim-tools"><summary></summary><div class="tags"></div></details>
+<p id="shim-scope"></p>
+<details id="shim-service" hidden>
+<summary>Start the local queue at login</summary>
+<p>Optional · Keep xtd ready for your own shells. It accepts no network jobs. Preview the service in Bash or Zsh on this machine.</p>
+<pre tabindex="0" id="service-preview"></pre>
+<p>Check the paths before installing. When the queue is idle and the app is in its permanent location, run the command again without <code>--print</code> to install. Replace <code>--print</code> with <code>--uninstall</code> to remove it.</p>
+</details>
+<div id="shim-launch" hidden>
+<div class="split"><h3>Use in one shell</h3><button id="shim-copy">Copy</button></div>
+<pre tabindex="0" id="shim-shell"></pre>
+<p>Run in Bash or Zsh on this machine. This sets the config and state for that shell. Close it to leave your usual environment unchanged.</p>
+</div>
+</div>
+<div id="overflow-panel" hidden>
+<div id="overflow-editing">
+<p id="overflow-intro"></p>
+<div id="overflow-workers"></div>
+<label id="overflow-delay">Wait without timing history<input id="overflow-after" maxlength="32" placeholder="30s" autocomplete="off"></label>
+<p>When a command has timing history, Crosstown compares estimated finish times instead. Clear all workers to keep intercepted commands on this computer.</p>
+</div>
+<div id="overflow-confirm" hidden>
+<p id="overflow-summary"></p>
+<div id="overflow-destinations"></div>
+<div id="overflow-classes" class="route-classes"></div>
+<p id="overflow-outputs"></p>
+<p id="overflow-warning"></p>
+</div>
+</div>
+<div class="choices"><button id="shim-close">Close</button><button id="shim-reload" hidden>Check again</button>
+<button id="overflow-back" hidden>Back</button>
+<button class="primary" id="overflow-preview" hidden>Preview</button>
+<button class="primary" id="overflow-apply" hidden>Save overflow</button>
+<button id="shim-disable" hidden>Turn off</button><button class="primary" id="shim-enable" hidden>Turn on</button>
+<button class="primary" id="shim-install" hidden>Install and turn on</button></div>
+</dialog>
+<dialog id="peer-dialog" aria-labelledby="peer-title">
+<form id="peer-form" autocomplete="off">
+<div class="eyebrow">Workspace / Devices</div>
+<h2 id="peer-title">Check a paired device</h2>
+<p>Start <code>xtd peer</code> on the other machine. Compare its public key below, then enter the address it prints. Both machines will keep the newer signed roster.</p>
+<fieldset id="peer-fields">
+<label>Paired device<select id="peer-key" required></select></label>
+<code id="peer-public"></code>
+<label>Private address and port<input id="peer-address" placeholder="192.168.1.23:45000" required maxlength="80" spellcheck="false" autocapitalize="none"></label>
+<label>Offered target <span class="optional">· optional</span><input id="peer-target" placeholder="Leave empty to sync the roster only" spellcheck="false" autocapitalize="none" pattern="[a-zA-Z0-9_.\-]+"></label>
+</fieldset>
+<p id="peer-status" role="status"></p>
+<div id="peer-result" hidden></div>
+<div class="choices"><button type="button" id="peer-close">Close</button><button type="submit" class="primary" id="peer-submit">Sync roster</button></div>
+</form>
+</dialog>
+<dialog id="pair-dialog" aria-labelledby="pair-title">
+<form id="pair-form" autocomplete="off">
+<div class="eyebrow">Workspace / Devices</div>
+<h2 id="pair-title">Pair a device</h2>
+<p id="pair-info"></p>
+<fieldset id="pair-fields">
+<label id="pair-host"><span id="pair-host-label">Address</span><input id="pair-address" spellcheck="false" autocapitalize="none" maxlength="80"></label>
+<label id="pair-password">One-time code<input id="pair-code" type="password" autocomplete="off" autocapitalize="none" maxlength="18" placeholder="xxxxx-xxxxx" spellcheck="false"></label>
+</fieldset>
+<div id="pair-ticket" hidden>
+<span class="eyebrow">Pairing address</span><code id="pair-endpoint"></code>
+<span class="eyebrow">One-time code</span><code id="pair-secret"></code>
+<p id="pair-ttl"></p>
+</div>
+<div id="pair-keys" hidden></div>
+<p id="pair-status" role="status"></p>
+<div class="choices"><button id="pair-back" type="button">Cancel</button><button id="pair-submit" type="submit" class="primary"></button></div>
+</form>
+</dialog>
+<dialog id="detail" aria-labelledby="command">
+<div class="detailbar"><span id="runid"></span><button id="close" aria-label="Close run details">✕</button></div>
+<h2 id="command"></h2><p id="summary"></p>
+<button id="cancel" class="control" hidden aria-describedby="cancel-unlock">Cancel run</button><p id="cancel-unlock" class="unlock" hidden></p>
+<section id="route-review" hidden aria-labelledby="route-title">
+<h3 id="route-title"></h3><dl id="route-comparison"></dl>
+</section>
+<section id="approval" hidden>
+<h3>Spending request</h3><p id="quote"></p>
+<p id="limits"></p>
+<div id="actions"><button id="deny">Deny</button><button id="approve">Approve</button></div>
+<p id="review-status" role="status"></p>
+</section>
+<section id="outcome" hidden><h3 id="testcount"></h3><pre id="results"></pre></section>
+<div id="output"><h3>Output</h3><pre id="log" tabindex="0"></pre></div>
+<details><summary>Placement details</summary><pre id="placement"></pre></details>
+<details><summary>Run record</summary><pre id="signature"></pre></details>
+<details><summary>Resource usage</summary><pre id="receipt"></pre></details>
+</dialog>
+<dialog id="confirm" aria-labelledby="control-title">
+<h2 id="control-title"></h2>
+<div id="effect"></div>
+<p id="ack" role="status"></p>
+<div class="choices"><button id="back" autofocus>Go back</button><button id="apply"></button></div>
+</dialog>
+<dialog id="composer" aria-labelledby="compose-title">
+<form id="compose" autocomplete="off">
+<h2 id="compose-title">New work</h2>
+<p id="compose-source" class="sub code"></p>
+<div class="fields">
+<label id="task-field">Action<select id="task">
+<option value="run">Run a command</option><option value="lease">Reserve a slot</option>
+<option value="session">Start a terminal session</option>
+</select></label>
+<label id="destination-field">Target<select id="destination"></select></label>
+</div>
+<label id="shell-field">Shell command<textarea id="shell" rows="3" spellcheck="false" placeholder="cargo test" maxlength="16000"></textarea></label>
+<div class="fields">
+<label id="tags-field">Required tags<input id="needs" placeholder="pool=west, sdk&gt;=16.2"></label>
+<label id="duration-field"><span id="duration-label">Timeout</span><input id="duration"></label>
+</div>
+<div class="fields" id="input-options">
+<label>Source<select id="input-mode">
+<option value="default">Working directory</option>
+<option value="files">Selected files</option>
+<option value="none">No source transfer</option>
+</select></label>
+<label id="files-policy-field" hidden>Send files to<select id="files-policy">
+<option value="own">Owned machines only</option>
+<option value="provider">Eligible providers too</option>
+</select></label>
+</div>
+<label id="files-field" hidden>Files and directories
+<textarea id="file-patterns" rows="2" spellcheck="false" placeholder="Makefile&#10;src/**/*.rs" aria-describedby="files-help" maxlength="16000"></textarea>
+<span id="files-help" class="sub">One relative path or glob per line. Git ignore rules do not apply.</span>
+</label>
+<fieldset id="provider-secrets" hidden>
+<legend>Provider secrets</legend>
+<div id="secret-options"></div>
+<span class="sub">The provider supplies these secrets to setup and the command. Only run code you trust.</span>
+</fieldset>
+<label id="ports-field" hidden>Forward TCP ports
+<input id="ports" placeholder="8080:3000, 9000" spellcheck="false" aria-describedby="ports-help">
+<span id="ports-help" class="sub">Enter local:remote pairs or a single port for both ends. Other processes on this machine can connect through 127.0.0.1.</span>
+</label>
+<label id="share-field" hidden>Terminal access
+<select id="share-device" aria-describedby="share-help"></select>
+<span id="share-key" class="code"></span>
+<span id="share-help" class="sub"></span>
+</label>
+<p id="share-changed" class="sub" role="alert" hidden>Device access changed. Reselect the worker or reopen this form to review access.</p>
+<label id="retry-field" hidden>If an owner reclaims a VM
+<select id="retry-preempted" aria-describedby="retry-help" disabled>
+<option value="stop">Stop and report the interruption</option>
+<option value="once">Retry once on another compatible VM</option>
+</select>
+<span id="retry-help" class="sub">Only retry commands that are safe to repeat. Partial output or side effects can remain.</span>
+</label>
+<p id="compose-info"></p>
+<div class="choices"><button id="abandon" type="button">Go back</button><button id="dispatch" type="submit">Run command</button></div>
+</form>
+</dialog>
+<dialog id="terminal" aria-labelledby="terminal-title">
+<div class="detailbar"><h2 id="terminal-title">Terminal</h2><button class="control" id="detach">Detach</button></div>
+<div id="screen-area">
+<pre id="screen" aria-label="Terminal output" tabindex="0"></pre>
+<textarea id="keyboard" aria-label="Terminal keyboard" autocorrect="off" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+<span id="cell" aria-hidden="true">M</span>
+</div>
+<div id="terminal-keys" aria-label="Terminal keys"><button data-key="3">Ctrl C</button><button data-key="4">Ctrl D</button><button data-key="9">Tab</button><button data-key="27">Esc</button><button data-key="13">Enter</button></div>
+<p id="terminal-status" role="status"></p>
+</dialog>
+<dialog id="halt" aria-labelledby="halt-title" aria-describedby="halt-text">
+<div class="halt-body">
+<img class="signal" src="/crosstown.svg" alt="" width="46" height="46">
+<div class="eyebrow" id="halt-kind"></div>
+<h1 id="halt-title"></h1>
+<p id="halt-text"></p>
+<pre id="halt-detail" hidden></pre>
+<ul id="halt-steps"></ul>
+<button id="halt-retry" class="primary" hidden>Try again</button>
+</div>
+</dialog>
+</body>
+</html>

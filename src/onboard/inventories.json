@@ -1,0 +1,92 @@
+{
+  "azure": {
+    "argv": ["az", "vm", "list", "--show-details", "--output", "json", "--only-show-errors"],
+    "collection": [""],
+    "id": "vmId",
+    "name": "name",
+    "running": {"/powerState": "VM running"},
+    "address": "/publicIps",
+    "comma_separated": true,
+    "unavailable": "Check the Azure CLI, active subscription and permission to list VM details."
+  },
+  "compute_engine": {
+    "argv": ["gcloud", "compute", "instances", "list", "--filter=status=RUNNING", "--format=json", "--quiet"],
+    "collection": [""],
+    "id": "id",
+    "name": "name",
+    "running": {"/status": "RUNNING"},
+    "address": "/natIP",
+    "networks": ["/networkInterfaces", "/accessConfigs"],
+    "unavailable": "Check the Google Cloud CLI, active project and permission to list compute instances."
+  },
+  "droplets": {
+    "argv": ["doctl", "compute", "droplet", "list", "--output", "json"],
+    "collection": [""],
+    "id": "id",
+    "name": "name",
+    "running": {"/status": "active"},
+    "address": "/ip_address",
+    "networks": ["/networks/v4"],
+    "network_filter": ["type", "public"],
+    "unavailable": "Check doctl and read access to Droplets in the current context."
+  },
+  "ec2": {
+    "argv": ["aws", "ec2", "describe-instances", "--filters", "Name=instance-state-name,Values=running", "--output", "json"],
+    "collection": ["/Reservations", "/Instances"],
+    "id": "InstanceId",
+    "name": "Tags",
+    "running": {"/State/Name": "running"},
+    "address": "/PublicIpAddress",
+    "name_tag": ["Key", "Name", "Value"],
+    "unavailable": "Check the AWS CLI, active profile, region and permission to describe EC2 instances."
+  },
+  "hetzner": {
+    "argv": ["hcloud", "server", "list", "--output", "json"],
+    "collection": [""],
+    "id": "id",
+    "name": "name",
+    "running": {"/status": "running"},
+    "address": "/public_net/ipv4/ip",
+    "unavailable": "Check hcloud and read access to servers in the current project."
+  },
+  "lightsail": {
+    "argv": ["aws", "lightsail", "get-instances", "--output", "json"],
+    "collection": ["/instances"],
+    "id": "arn",
+    "name": "name",
+    "running": {"/state/name": "running"},
+    "address": "/publicIpAddress",
+    "id_suffix": true,
+    "unavailable": "Check the AWS CLI, active profile, region and permission to list Lightsail instances."
+  },
+  "linode": {
+    "argv": ["linode-cli", "linodes", "list", "--json", "--all-rows"],
+    "collection": [""],
+    "id": "id",
+    "name": "label",
+    "running": {"/status": "running"},
+    "networks": ["/ipv4"],
+    "address": "",
+    "unavailable": "Check the Linode CLI, active profile and permission to list Linodes."
+  },
+  "scaleway": {
+    "argv": ["scw", "instance", "server", "list", "-o", "json"],
+    "collection": [""],
+    "id": "id",
+    "name": "name",
+    "running": {"/state": "running"},
+    "address": "/address",
+    "networks": ["/public_ips"],
+    "unavailable": "Check the Scaleway CLI, active zone and permission to list Instances."
+  },
+  "vultr": {
+    "argv": ["vultr-cli", "instance", "list", "--per-page", "500", "--output", "json"],
+    "collection": ["/instances"],
+    "total": "/meta/total",
+    "id": "id",
+    "name": "label",
+    "running": {"/status": "active", "/power_status": "running"},
+    "address": "/main_ip",
+    "unavailable": "Check the Vultr CLI and access to instance details. Use an SSH alias for inventories over 500 machines."
+  }
+}

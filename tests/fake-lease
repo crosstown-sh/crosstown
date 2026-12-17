@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Stands in for a rented machine's lease helper: fake-lease <dir> take|renew <run>
+# <secs> | release <run> <secs>. One holder at a time; exit 3 if another holds it, 5
+# if the caller holds none. Each call is logged to <dir>/lease.log.
+dir=$1 verb=$2 run=$3 secs=$4
+f=$dir/lease now=$(date +%s)
+echo "$verb $run $secs" >>"$dir/lease.log"
+holder='' expires=0 state=none
+[ -f "$f" ] && read -r state holder expires <"$f"
+live=0
+[ "$state" != none ] && [ "$now" -lt "$expires" ] && live=1
+case $verb in
+take)
+	if [ "$state" = held ] && [ $live = 1 ] && [ "$holder" != "$run" ]; then
+		echo "held by $holder" >&2
+		exit 3
+	fi
+	echo "held $run $((now + secs))" >"$f" ;;
+renew)
+	[ "$state" = held ] && [ "$holder" = "$run" ] && [ $live = 1 ] || { echo "$run holds no live lease" >&2; exit 5; }
+	echo "held $run $((now + secs))" >"$f" ;;
+release)
+	[ "$state" = held ] && [ "$holder" = "$run" ] || { echo "$run holds no lease" >&2; exit 5; }
+	echo "released $run $((now + secs))" >"$f" ;;
+*) exit 2 ;;
+esac

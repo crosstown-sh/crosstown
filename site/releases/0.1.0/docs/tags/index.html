@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Match capabilities · Crosstown Docs</title><meta name="description" content="Crosstown documentation for match capabilities.">
+  <meta name="theme-color" content="#101110"><link rel="icon" type="image/svg+xml" href="/assets/signal.svg">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/inter.woff2">
+  <link rel="stylesheet" href="/assets/style.css"><script type="module" src="/assets/docs.js"></script>
+  </head><body class="manual"><a href="#main" class="skip">Skip to content</a>
+  <header class="wrap"><a class="brand" href="/"><span><img src="/assets/signal.svg" alt=""></span>crosstown</a><nav aria-label="Main"><a href="/#queue">How it works</a><a href="/docs/">Docs</a><a href="/#cloud">Cloud</a></nav>
+    <a class="outline" href="/#queue">Try the queue <span>↗</span></a></header>
+  <main id="main"><div class="wrap columns"><aside><label class="search"><span>⌕</span><input type="search" aria-label="Search documentation" placeholder="Search docs"><kbd>/</kbd></label>
+  <nav aria-label="Guide topics"><b>Getting started</b><a href="/docs/" >Quickstart</a><a href="/docs/sharing/" >Share a machine</a><a href="/docs/shims/" >Use shell shims</a><b>Routing</b><a href="/docs/targets/" >Connect a worker</a><a href="/docs/tags/" aria-current="page">Match capabilities</a><a href="/docs/software/" >Check installed tools</a><a href="/docs/toolchains/" >Tools on demand</a><a href="/docs/sessions/" >Hold a slot</a><b>Debugging</b><a href="/docs/logs/" >Search run logs</a><a href="/docs/monitor/" >Watch output</a><a href="/docs/results/" >Test results</a><b>Agents</b><a href="/docs/agents/" >Agent access</a><a href="/docs/mcp/" >Connect MCP</a><a href="/docs/rules/" >Agent guide</a><b>Usage</b><a href="/docs/allowance/" >Provider usage</a><b>Hosted</b><a href="/docs/cloud/" >Crosstown Cloud</a></nav><div id="matches" hidden></div></aside>
+  <article class="guide"><div class="eyebrow">Docs <span>/</span> Match capabilities</div><h1 id="matching-capability-tags">Matching capability tags</h1><p>Use the same tags on a local machine, an SSH host, a rented machine or a CI runner. For example, add this line to the target sections that describe machines with a particular SDK.</p>
+<div class="sample"><div><span>toml</span><button class="copy">Copy</button></div><pre><code>tags = [&quot;render&quot;, &quot;pool=west&quot;, &quot;sdk=16.10&quot;]</code></pre></div><div class="sample"><div><span>sh</span><button class="copy">Copy</button></div><pre><code>xt run -t builders --need render --need pool=west --need 'sdk&gt;=16.2' --need 'sdk&lt;17' -- make test
+xt lease -t builders --need 'xcode&gt;=16.2' --need simulator.ios=18</code></pre></div><p>Use a <code>providers</code> section for tags shared by all the targets of one provider. This example describes two different runner images with a common SDK.</p>
+<div class="sample"><div><span>toml</span><button class="copy">Copy</button></div><pre><code>[providers.studio]
+tags = [&quot;pool=west&quot;, &quot;sdk=16.10&quot;]
+
+[targets.small]
+kind = &quot;github&quot;
+provider = &quot;studio&quot;
+repo = &quot;you/xt-runs&quot;
+runs_on = &quot;studio-small&quot;
+tags = [&quot;size=small&quot;]
+
+[targets.large]
+kind = &quot;github&quot;
+provider = &quot;studio&quot;
+repo = &quot;you/xt-runs&quot;
+runs_on = &quot;studio-large&quot;
+tags = [&quot;size=large&quot;, &quot;render&quot;]</code></pre></div><p>The lookup uses the target&#39;s existing <code>provider</code> value. When omitted, it uses the connector name, such as <code>[providers.github]</code>. Keep existing provider names in place because they also identify CI billing pools. Adding the shared tags section alone leaves the ledger unchanged. Shared and target tags combine, so declare only facts true for all the provider&#39;s targets in the shared section. Put image-specific versions on each target. <code>provider_tags</code> in <code>xt targets --json</code> shows the inherited subset.</p>
+<p>A bare name asks for presence. <code>pool=west</code> matches the string exactly. <code>sdk=16</code> matches numeric versions in the 16 series and <code>sdk==16</code> requires the exact value <code>16</code>. Range comparisons use dotted numbers, so <code>16.10</code> comes after <code>16.2</code>. Quote comparisons in the shell. If a target advertises several SDKs, one version must meet every bound for that SDK.</p>
+<p><code>xt targets --json</code> lists labels set directly on each machine in <code>target_tags</code>. The combined <code>tags</code> field includes these, inherited labels and platform metadata. Look in <code>observed_tags</code> for measurements and <code>capabilities</code> for connector guarantees. The workspace inspector shows each source separately. Labels describe the environment you expect. Keep them in sync with the machine or runner image. A configured match is sufficient for a generic tag. When it is absent, a supported detector can supply a fresh match on local and native SSH targets. Use <code>tool:</code> for mandatory measurement. Labels never grant connector features, trust or permissions.</p>
+<p>For example, <code>xt session -t builders --need pool=west --port 8080:3000 -- npm run dev</code> applies two filters. The <code>pool=west</code> label can come from the machine or its provider. Port forwarding requires an owned worker whose connector advertises <code>cap:ports</code>. Setting <code>tags = [&quot;ports&quot;]</code> cannot enable forwarding. If no eligible worker remains, the command is refused before it runs.</p>
+
+  <a class="next" href="/docs/software/">Next · Check installed tools →</a></article></div></main><footer class="wrap"><a class="brand" href="/"><span><img src="/assets/signal.svg" alt=""></span>crosstown</a><nav><a href="/docs/">Documentation</a><a href="/docs/cloud/">Cloud</a><a href="/assets/credits.txt">Credits</a></nav></footer>
+  </body></html>

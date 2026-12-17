@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Connect MCP · Crosstown Docs</title><meta name="description" content="Crosstown documentation for connect mcp.">
+  <meta name="theme-color" content="#101110"><link rel="icon" type="image/svg+xml" href="/assets/signal.svg">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/inter.woff2">
+  <link rel="stylesheet" href="/assets/style.css"><script type="module" src="/assets/docs.js"></script>
+  </head><body class="manual"><a href="#main" class="skip">Skip to content</a>
+  <header class="wrap"><a class="brand" href="/"><span><img src="/assets/signal.svg" alt=""></span>crosstown</a><nav aria-label="Main"><a href="/#queue">How it works</a><a href="/docs/">Docs</a><a href="/#cloud">Cloud</a></nav>
+    <a class="outline" href="/#queue">Try the queue <span>↗</span></a></header>
+  <main id="main"><div class="wrap columns"><aside><label class="search"><span>⌕</span><input type="search" aria-label="Search documentation" placeholder="Search docs"><kbd>/</kbd></label>
+  <nav aria-label="Guide topics"><b>Getting started</b><a href="/docs/" >Quickstart</a><a href="/docs/sharing/" >Share a machine</a><a href="/docs/shims/" >Use shell shims</a><b>Routing</b><a href="/docs/targets/" >Connect a worker</a><a href="/docs/tags/" >Match capabilities</a><a href="/docs/software/" >Check installed tools</a><a href="/docs/toolchains/" >Tools on demand</a><a href="/docs/sessions/" >Hold a slot</a><b>Debugging</b><a href="/docs/logs/" >Search run logs</a><a href="/docs/monitor/" >Watch output</a><a href="/docs/results/" >Test results</a><b>Agents</b><a href="/docs/agents/" >Agent access</a><a href="/docs/mcp/" aria-current="page">Connect MCP</a><a href="/docs/rules/" >Agent guide</a><b>Usage</b><a href="/docs/allowance/" >Provider usage</a><b>Hosted</b><a href="/docs/cloud/" >Crosstown Cloud</a></nav><div id="matches" hidden></div></aside>
+  <article class="guide"><div class="eyebrow">Docs <span>/</span> Connect MCP</div><h1 id="connecting-an-mcp-client">Connecting an MCP client</h1><p>Launch <code>xt mcp --require-agent</code> in the repository. Supply that agent&#39;s <code>XT_KEY</code> from the launcher&#39;s secret store. Give each agent a separate process. Point the client at the same <code>XT_CONFIG</code> and <code>XT_STATE_DIR</code> you used to issue its grant. Use an absolute path to your chosen binary if you have multiple builds.</p>
+<div class="sample"><div><span>json</span><button class="copy">Copy</button></div><pre><code>{
+  &quot;mcpServers&quot;: {
+    &quot;crosstown&quot;: {
+      &quot;command&quot;: &quot;xt&quot;,
+      &quot;args&quot;: [&quot;mcp&quot;, &quot;--require-agent&quot;]
+    }
+  }
+}</code></pre></div><p>Without <code>--require-agent</code>, starting the server with no <code>XT_KEY</code> gives the client your member access. A malformed, expired or revoked key fails. Only connect trusted clients. These tools can run arbitrary commands on allowed targets, with the same OS permissions and isolation as the CLI.</p>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Tools</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Read the rules and this agent&#39;s grant usage</td>
+<td><code>xt_rules</code></td>
+</tr>
+<tr>
+<td>Find capacity and inspect the queue</td>
+<td><code>xt_targets</code>, <code>xt_ps</code></td>
+</tr>
+<tr>
+<td>Execute or cancel</td>
+<td><code>xt_run</code>, <code>xt_cancel</code></td>
+</tr>
+<tr>
+<td>Hold a slot for repeated work</td>
+<td><code>xt_lease</code>, <code>xt_exec</code>, <code>xt_leases</code>, <code>xt_release</code></td>
+</tr>
+<tr>
+<td>Start and list detached terminals</td>
+<td><code>xt_session</code>, <code>xt_sessions</code></td>
+</tr>
+<tr>
+<td>Read output and records</td>
+<td><code>xt_logs</code>, <code>xt_results</code>, <code>xt_artifact</code>, <code>xt_record</code></td>
+</tr>
+</tbody></table>
+<p>For selected inputs, call <code>xt_run</code> with <code>{&quot;target&quot;:&quot;box&quot;,&quot;files&quot;:[&quot;check.py&quot;,&quot;data/*.csv&quot;],&quot;command&quot;:[&quot;python3&quot;,&quot;check.py&quot;]}</code>. The optional <code>dirty</code> boolean permits those files on a provider and requires a nonempty <code>files</code> list.</p>
+<p>For example, call <code>xt_run</code> with <code>{&quot;target&quot;:&quot;laptop&quot;,&quot;command&quot;:[&quot;cargo&quot;,&quot;test&quot;,&quot;--lib&quot;],&quot;timeout&quot;:&quot;5m&quot;}</code>. A single command element is a shell line. Several elements are passed as arguments. Use <code>xt_ps</code> with <code>{&quot;all&quot;:true}</code> to see finished jobs, then <code>xt_logs</code> with <code>{&quot;run&quot;:&quot;RUN_ID&quot;,&quot;placement&quot;:true}</code> for the placement decision. Attach to a detached session from an interactive terminal with <code>xt attach</code>.</p>
+<p>For a development server, call <code>xt_session</code> with <code>{&quot;target&quot;:&quot;studio&quot;,&quot;command&quot;:[&quot;npm&quot;,&quot;run&quot;,&quot;dev&quot;],&quot;port&quot;:[&quot;8080:3000&quot;],&quot;ttl&quot;:&quot;2h&quot;}</code>. The target must advertise <code>cap:sessions</code> and <code>cap:ports</code>. Read the mappings with <code>xt_sessions</code> and pass the lease ID to <code>xt_release</code> when finished.</p>
+<p>To let a trusted paired device take the keyboard, include <code>&quot;share&quot;:[&quot;DEVICE_PUBLIC_KEY&quot;]</code> in <code>xt_session</code>. For <code>xt_sessions</code>, pass <code>{&quot;target&quot;:&quot;studio&quot;}</code> to list accessible live terminals directly on the worker. Omitting the target lists this client’s sessions.</p>
+<p>A pending approval leaves the connection free for another call. A person can answer with <code>xt approve RUN_ID</code> or <code>xt approve RUN_ID --deny</code>. Cancellation of a pending tool request stops its CLI job. Closing stdin cancels in-flight calls. Completed lease and session requests keep their usual lifetimes.</p>
+<p>The <a href="https://modelcontextprotocol.io/specification/2025-11-25/basic/transports">stdio transport</a> accepts newline-delimited JSON messages up to 1 MiB and eight active calls per connection. Each <a href="https://modelcontextprotocol.io/specification/2025-11-25/server/tools">tool result</a> includes <code>exit</code>, <code>stdout</code>, <code>stderr</code>, <code>stdoutTruncated</code> and <code>stderrTruncated</code> in <code>structuredContent</code> and as JSON text. Output is UTF-8 with replacement, limited to the first 256 KiB of each stream. Check the truncation flags before parsing a record or report. Use <code>xt record</code> directly for large signed records.</p>
+
+  <a class="next" href="/docs/rules/">Next · Agent guide →</a></article></div></main><footer class="wrap"><a class="brand" href="/"><span><img src="/assets/signal.svg" alt=""></span>crosstown</a><nav><a href="/docs/">Documentation</a><a href="/docs/cloud/">Cloud</a><a href="/assets/credits.txt">Credits</a></nav></footer>
+  </body></html>

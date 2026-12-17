@@ -1,0 +1,4 @@
+# Target body for xt add --from. The catalogue belongs to the machine.
+kind = "local"
+auto = false
+toolchains = true

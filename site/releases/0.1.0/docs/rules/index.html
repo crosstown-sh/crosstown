@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Agent guide · Crosstown Docs</title><meta name="description" content="Crosstown documentation for agent guide.">
+  <meta name="theme-color" content="#101110"><link rel="icon" type="image/svg+xml" href="/assets/signal.svg">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/inter.woff2">
+  <link rel="stylesheet" href="/assets/style.css"><script type="module" src="/assets/docs.js"></script>
+  </head><body class="manual"><a href="#main" class="skip">Skip to content</a>
+  <header class="wrap"><a class="brand" href="/"><span><img src="/assets/signal.svg" alt=""></span>crosstown</a><nav aria-label="Main"><a href="/#queue">How it works</a><a href="/docs/">Docs</a><a href="/#cloud">Cloud</a></nav>
+    <a class="outline" href="/#queue">Try the queue <span>↗</span></a></header>
+  <main id="main"><div class="wrap columns"><aside><label class="search"><span>⌕</span><input type="search" aria-label="Search documentation" placeholder="Search docs"><kbd>/</kbd></label>
+  <nav aria-label="Guide topics"><b>Getting started</b><a href="/docs/" >Quickstart</a><a href="/docs/sharing/" >Share a machine</a><a href="/docs/shims/" >Use shell shims</a><b>Routing</b><a href="/docs/targets/" >Connect a worker</a><a href="/docs/tags/" >Match capabilities</a><a href="/docs/software/" >Check installed tools</a><a href="/docs/toolchains/" >Tools on demand</a><a href="/docs/sessions/" >Hold a slot</a><b>Debugging</b><a href="/docs/logs/" >Search run logs</a><a href="/docs/monitor/" >Watch output</a><a href="/docs/results/" >Test results</a><b>Agents</b><a href="/docs/agents/" >Agent access</a><a href="/docs/mcp/" >Connect MCP</a><a href="/docs/rules/" aria-current="page">Agent guide</a><b>Usage</b><a href="/docs/allowance/" >Provider usage</a><b>Hosted</b><a href="/docs/cloud/" >Crosstown Cloud</a></nav><div id="matches" hidden></div></aside>
+  <article class="guide"><div class="eyebrow">Docs <span>/</span> Agent guide</div><h1 id="running-work-through-crosstown">Running work through Crosstown</h1><p>Start with <code>xt --help</code> on the machine running the job. Check <code>xt targets --json</code> for destinations visible to this caller. A name in a grant can be unavailable in today&#39;s configuration. A configured tag describes an environment. Use a measured requirement such as <code>--need tool:node@22</code> when a version matters.</p>
+<h2 id="before-dispatch">Before dispatch</h2><ul>
+<li>Keep the assigned identity, config and state directory. A rejected grant needs the operator&#39;s attention. Removing the credential can give a process member access. Keep keys and console links out of command arguments and logs.</li>
+<li>With PATH shims, run the usual command once. Use <code>xt classify cargo test</code> to inspect an example. For work that changes the tree, set <code>XT_NO_MOVE=1</code>. For side effects that must occur once per invocation, set <code>XT_NO_MERGE=1</code>. Signed agents cannot join another caller&#39;s output stream.</li>
+<li>For explicit placement, check the destination, data policy and budget. One argument after <code>--</code> is a shell line. Separate arguments preserve the argument list. SSH can receive uncommitted changes. CI normally uses committed source. Only forward approved files and named secrets to trusted code.</li>
+<li>Use <code>--no-source</code> for diagnostics that only need the machine&#39;s installed tools. A worker keeps those files separate from source checkouts. Other callers on the same slot can see what you leave behind. An <code>exec</code> on such a lease cannot use <code>--sync</code>.</li>
+<li>A named target can permit payment by default. Use <code>--paid never</code> to exclude paid overages or <code>--paid ask</code> to request a decision. A grant&#39;s limit, charged usage and open reservations concern that key alone. Member, team and provider limits still apply. A grant cannot approve its own pending charge.</li>
+<li>Use <code>xt lease --foreground</code> only if you can keep the process running and read the first output line. A lost heartbeat cancels active work. Use plain <code>xt lease</code> for command substitution. Leave <code>xt watch</code> slots to their watcher.</li>
+<li>Use one command at a time on a lease. Local edits are visible immediately. On SSH, <code>xt exec --sync</code> can replace changes on the worker. Use <code>xt leases --json</code> to check ownership and state. Release your own finished lease by ID. Releasing a busy lease cancels its work. A target name can lift a hold.</li>
+</ul>
+<h2 id="when-a-run-stalls-or-stops">When a run stalls or stops</h2><p>Save the run ID. Use <code>xt ps --all --json</code> for state and <code>xt logs --placement RUN</code> for the last placement decision. Check the diagnostic and the run together. A command can return the same number as the client.</p>
+<table>
+<thead>
+<tr>
+<th>Observation</th>
+<th>What to check next</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Waiting for capacity or approval</td>
+<td>Check placement and the existing request. Let the operator decide any pending spend. A slot wait is separate from the command timeout.</td>
+</tr>
+<tr>
+<td>Replaced while queued (75)</td>
+<td>Find the newer request in the queue before scheduling more work.</td>
+</tr>
+<tr>
+<td>Timed out (124) or cancelled (130)</td>
+<td>Inspect the original run and any remaining lease. Cleanup can continue after the client returns.</td>
+</tr>
+<tr>
+<td>Refused or incomplete (125)</td>
+<td>Check whether the command actually started. A failed artifact transfer or report collection can follow successful execution. Use <code>xt results RUN --json</code> and inspect <code>report.command_exit</code> and <code>report.errors</code> when a report exists.</td>
+</tr>
+<tr>
+<td>Lost connection, missing receipt or orphaned run</td>
+<td>Inspect the original ID and ask the operator to reconcile uncertain cleanup. Never replay a command whose outcome remains unknown.</td>
+</tr>
+</tbody></table>
+<p>For explicit runs, start with <code>xt logs RUN -n 80</code>. Find failures with <code>xt logs RUN --search failed -i -C 2 --limit 4 --json</code>. Use <code>--recent 10</code> in place of the ID to search recent visible runs. Resume a single run with <code>--from</code> and its last complete JSON line’s <code>next</code> byte offset. Shims leave command output on the caller’s streams. If the owner enabled piped output capture, use the same log commands for intercepted jobs. A joined run returns the original execution’s log and ID. Keep the returned ID with the byte offset. A signed record covers what the client recorded. It cannot prove an untrusted worker executed honestly. Keep diagnostic output private.</p>
+<h2 id="limits-of-this-account">Limits of this account</h2><p>A grant limits Crosstown operations. Local code still has the OS account&#39;s permissions. Sandbox rules may prevent access to the admission socket. Preserve those rules and report the refusal. Without delegated Linux cgroup containment, a child that leaves the supervised process group can survive cancellation. A stopped client alone cannot prove a remote resource was released.</p>
+
+  <a class="next" href="/docs/allowance/">Next · Provider usage →</a></article></div></main><footer class="wrap"><a class="brand" href="/"><span><img src="/assets/signal.svg" alt=""></span>crosstown</a><nav><a href="/docs/">Documentation</a><a href="/docs/cloud/">Cloud</a><a href="/assets/credits.txt">Credits</a></nav></footer>
+  </body></html>

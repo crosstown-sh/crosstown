@@ -1,0 +1,13 @@
+# Optional installed version check. The approved executable must be first on PATH.
+# [[probe]]
+# tool = "acme-build"
+# executable = "/opt/approved/bin/acme-build"
+# version_arg = "version"
+
+# Owner policy. Store it under the local state or worker directory.
+# Substitute a trusted binary's absolute path, exact version and SHA-256.
+[[package]]
+tool = "node"
+version = "22.0.0"
+source = "/opt/approved/node"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"

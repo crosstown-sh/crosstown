@@ -1,0 +1,15 @@
+#!/bin/sh
+# Run only in the guest. Open the virtio port once for both directions.
+set -eu
+port=/dev/virtio-ports/org.crosstown.job.1
+tries=90
+while ! test -r "$port" || ! test -w "$port"; do
+    if test "$tries" -eq 0; then
+        echo "Missing guest port or insufficient permissions" >&2
+        exit 1
+    fi
+    tries=$((tries - 1))
+    sleep 1
+done
+exec 3<>"$port"
+exec /usr/local/bin/xtd vm-guest --stdio <&3 >&3 3>&-

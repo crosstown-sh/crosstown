@@ -1,0 +1,10 @@
+# Use with xt add guest-worker --from ssh.toml after editing this copy.
+kind = "ssh"
+host = "builder@worker.example"
+work_dir = "/home/builder/xt"
+runtime = "container"
+image = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+egress = []
+slots = 1
+auto = false
+tags = ["pool=disposable"]

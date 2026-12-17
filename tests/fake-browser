@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Stands in for a browser in tests: follows the sign-in redirects back to xt.
+exec curl -s -L -o /dev/null "$1"

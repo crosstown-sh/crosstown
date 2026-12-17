@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="100%" height="100%">
+  <defs>
+
+    <filter id="hand-drawn-roughness" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" result="noise" />
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.2" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+  </defs>
+
+  <g filter="url(#hand-drawn-roughness)">
+
+    <path d="M 194,312 C 193.5,325 194.2,338 194,348 M 206,312 C 206.5,326 205.8,337 206,346" stroke="#1e1e1e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+
+
+    <path d="M 162,75 C 190,72 215,73 238,76 C 248,84 246,105 247,125 C 248,160 246,195 247,230 C 248,260 246,285 238,303 C 215,306 185,305 162,303 C 153,285 152,260 153,230 C 153,195 152,160 153,125 C 153,105 152,84 162,75 Z" fill="#fbfbf9" fill-opacity="0.8" />
+
+
+
+    <path d="M 199,93 C 214,93 227,103 228,118 C 228,133 216,145 199,145 C 183,145 171,133 171,118 C 171,102 183,93 199,93 Z" fill="#ff6b6b" fill-opacity="0.85" />
+
+
+    <path d="M 200,165 C 215,164 227,175 228,190 C 228,205 216,217 200,217 C 184,217 172,205 172,190 C 172,175 184,164 200,165 Z" fill="#ffcc5c" fill-opacity="0.85" />
+
+
+    <path d="M 200,237 C 215,236 227,247 228,262 C 228,277 216,289 200,289 C 184,289 172,277 172,262 C 172,247 184,236 200,237 Z" fill="#51b882" fill-opacity="0.85" />
+
+
+
+    <path d="M 168,76 C 180,74 210,74 232,76 C 244,78 247,90 247,105 C 247,125 246,160 247,195 C 248,230 247,265 247,285 C 246,298 240,304 228,305 C 210,307 180,307 168,305 C 156,304 153,298 153,285 C 153,265 152,230 153,195 C 153,160 153,125 153,105 C 153,90 156,78 168,76" stroke="#1e1e1e" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+
+
+    <path d="M 172,75.5 C 195,73.5 220,74 235,76.5 C 245,82 248,98 248,115 C 248,150 247.5,185 248,220 C 248.5,255 248,280 244,295 C 238,304 220,305.5 198,305 C 176,304.5 162,303.5 156,298 C 152.5,285 153.5,250 153,215 C 152.5,180 153,145 153.5,115 C 154,95 157,80 172,75.5" stroke="#1e1e1e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.8" />
+
+
+    <path d="M 200.5,92.5 C 216,92 228.5,103.5 229,119 C 229.5,134.5 216.5,146.5 200,146 C 183.5,145.5 171.5,134 171,118.5 C 170.5,103 183,93 200.5,92.5" stroke="#1e1e1e" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+    <path d="M 197,93.5 C 213.5,94 226,105 226.5,118.5 C 227,132 215,144 199.5,144.5 C 184,145 173,133.5 173.5,119 C 174,104.5 183.5,93 197,93.5" stroke="#1e1e1e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.6" />
+
+
+    <path d="M 200,164.5 C 215.5,164 228.5,175.5 229,191 C 229.5,206.5 216.5,218.5 200,218 C 183.5,217.5 171.5,206 171,190.5 C 170.5,175 183,165 200,164.5" stroke="#1e1e1e" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+    <path d="M 197.5,165.5 C 213,165 226.5,176.5 227,190.5 C 227.5,204.5 215,216 199.5,216.5 C 184,217 173.5,205.5 173.5,191 C 173.5,176.5 184.5,165 197.5,165.5" stroke="#1e1e1e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.6" />
+
+
+    <path d="M 200,236.5 C 215.5,236 228.5,247.5 229,263 C 229.5,278.5 216.5,290.5 200,290 C 183.5,289.5 171.5,278 171,262.5 C 170.5,247 183,237 200,236.5" stroke="#1e1e1e" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+    <path d="M 197.5,237.5 C 213,237 226.5,248.5 227,262.5 C 227.5,276.5 215,288 199.5,288.5 C 184,289 173.5,277.5 173.5,263 C 173.5,248.5 184.5,237 197.5,237.5" stroke="#1e1e1e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.6" />
+  </g>
+</svg>

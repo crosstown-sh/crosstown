@@ -1,0 +1,5 @@
+[targets.oci.oracle_allowance]
+ocpu_hours = 3000
+gb_hours = 18000
+ocpu_sku = "B93297"
+memory_sku = "B93298"

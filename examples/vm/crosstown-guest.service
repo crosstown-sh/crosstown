@@ -1,0 +1,23 @@
+[Unit]
+Description=Crosstown one-shot guest
+After=local-fs.target
+FailureAction=poweroff
+
+[Service]
+Type=oneshot
+User=xtguest
+Group=xtguest
+WorkingDirectory=/xt
+Environment=HOME=/xt
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/local/libexec/crosstown-guest
+TimeoutStartSec=infinity
+RemainAfterExit=yes
+Restart=no
+NoNewPrivileges=yes
+PrivateTmp=yes
+UMask=0077
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

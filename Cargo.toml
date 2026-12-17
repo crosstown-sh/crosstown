@@ -1,0 +1,55 @@
+[package]
+name = "crosstown"
+version = "0.1.0"
+edition = "2024"
+description = "Run a build or test command wherever there's room"
+homepage = "https://crosstown.sh"
+repository = "https://github.com/crosstown-sh/crosstown"
+license = "MIT OR Apache-2.0"
+publish = false
+default-run = "xt"
+
+[[bin]]
+name = "xt"
+path = "src/main.rs"
+
+[[bin]]
+name = "xtd"
+path = "src/xtd/main.rs"
+
+[dependencies]
+anyhow = "1"
+avt = "0.21"
+clap = { version = "4.6", features = ["derive"] }
+libc = "0.2"
+memchr = "2"
+httparse = "1.10"
+quick-xml = "0.41"
+globset = "0.4"
+subtle = "2.6"
+ring = "0.17"
+russh = { version = "0.66.2", default-features = false, features = ["ring", "cipher-aes-gcm"] }
+tokio = { version = "1", features = ["rt", "io-std", "io-util", "macros", "net", "process", "sync", "time"] }
+rustls = { version = "0.23.46", default-features = false, features = ["std", "ring"] }
+spake2 = "0.4"
+ed25519-dalek = { version = "2.2", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+signal-hook = "0.3"
+socket2 = { version = "0.6", features = ["all"] }
+tempfile = "3"
+toml = "1"
+toml_edit = "0.25"
+ureq = { version = "3.5", features = ["json"] }
+url = "2.5"
+zip = { version = "8", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+zeroize = "1.9"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = "3.7"
+
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

@@ -1,0 +1,7 @@
+# Shared provider body for xt add --provider-from.
+# Use the client ID of your own project App.
+included_only = true
+tags = ["pool=tesser"]
+
+[github_app]
+client_id = "Iv1.example"

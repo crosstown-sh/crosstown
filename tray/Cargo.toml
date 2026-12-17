@@ -1,0 +1,30 @@
+[package]
+name = "xt-tray"
+version = "0.1.0"
+edition = "2024"
+description = "Native menu for the Crosstown local API"
+homepage = "https://crosstown.sh"
+repository = "https://github.com/crosstown-sh/crosstown"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+anyhow = "1"
+serde_json = "1"
+notify-rust = "4"
+ureq = { version = "3.5", default-features = false, features = ["json"] }
+webbrowser = "1"
+zeroize = "1"
+
+[target.'cfg(any(target_os = "macos",target_os = "windows"))'.dependencies]
+tray-icon = { version = "0.28", default-features = false }
+winit = { version = "0.30", default-features = false }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+tray-icon = { version = "0.28", default-features = false, features = ["ksni"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_LibraryLoader", "Win32_UI_Controls", "Win32_UI_WindowsAndMessaging"] }
+
+[dev-dependencies]
+tempfile = "3"

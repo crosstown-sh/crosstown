@@ -1,0 +1,977 @@
+{
+  "openapi": "3.1.0",
+  "info": {"title":"Crosstown local activity","version":"1.19.0","description":"Loopback API with separate opt-ins for the local login queue, device pairing, owned target checks, billing refresh, target and shim setup, spending decisions, run controls and command execution. Read-only by default. Use the origin and fragment token printed by xt ui. Never send the fragment as part of the request URL."},
+  "security":[{"session":[]}],
+  "paths":{
+    "/v1/connections":{"get":{
+      "operationId":"browseConnections",
+      "description":"Read bundled service descriptions and typed setup fields. No configuration or provider access. Match configured targets using snapshot.targets[].catalog.",
+      "responses":{"200":{"description":"Connection library","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ConnectionLibrary"}}}},"403":{"$ref":"#/components/responses/Forbidden"}}
+    }},
+      "/v1/onboarding/github-workflow":{"get":{"operationId":"getGitHubWorkflow","description":"Requires --connections. Returns the same generated file as xt setup github. No provider call.","responses":{"200":{"description":"GitHubWorkflow","content":{"application/json":{"schema":{"$ref":"#/components/schemas/GitHubWorkflow"}}}},"403":{"$ref":"#/components/responses/Forbidden"}}}},
+      "/v1/targets/{target}/app-installation":{"post":{"operationId":"findProjectApp","description":"Requires --connections and an empty body. Use the quoted app_review for a catalogue project App. Reads its signing key and verifies its identity using GitHub. The member chooses whether to install the App.","parameters":[{"name":"target","required":true,"schema":{"type":"string"},"in":"path"},{"$ref":"#/components/parameters/Origin"},{"name":"If-Match","required":true,"schema":{"type":"string","pattern":"^\"[0-9a-f]{64}\"$"},"in":"header"}],"responses":{"200":{"description":"ProjectApp","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ProjectApp"}}}},"403":{"$ref":"#/components/responses/Forbidden"},"409":{"description":"Stale review"},"428":{"description":"Missing review"},"503":{"description":"Could not verify App"}}}},
+    "/v1/onboarding/discover":{"post":{
+      "operationId":"discoverDestinations",
+      "description":"Requires --connections. Choose the service ID and an advertised credential method. List one page at a time. For SSH, inspect accepts only a current listed host. On services advertising discover.provider use source=provider for explicit CLI inventory. Inspection also requires the matching instance ID. It runs uname -sm via SSH and checks local worker coverage without installing a worker.",
+      "parameters":[{"$ref":"#/components/parameters/Origin"}],
+      "requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","additionalProperties":false,"required":["service"],"properties":{"service":{"type":"string"},"auth":{"enum":["github-cli","environment"]},"source":{"const":"provider"},"instance":{"type":"string","maxLength":128},"inspect":{"type":"string"},"page":{"type":"integer","minimum":1,"maximum":10000}}}}}},
+      "responses":{"200":{"description":"Destinations","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ConnectionDestinations"}}}},"403":{"$ref":"#/components/responses/Forbidden"},"400":{"description":"Discovery unavailable or invalid arguments"}}
+    }},
+    "/v1/targets/{target}/test-connection":{"post":{
+      "operationId":"testConnection",
+      "description":"Requires --connections. Send an empty body and quote connection_test.revision. Credential helpers and adapters can run. An owned worker check may install xtd and sync the paired roster. Failed provider checks return a dated result with passed=false.",
+      "parameters":[{"name":"target","in":"path","required":true,"schema":{"type":"string","pattern":"^[a-zA-Z0-9_.-]+$"}},{"$ref":"#/components/parameters/Origin"},{"name":"If-Match","in":"header","required":true,"schema":{"type":"string","pattern":"^\"[0-9a-f]{64}\"$"}}],
+      "responses":{"200":{"description":"Dated connection test","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ConnectionCheck"}}}},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"description":"Unknown target"},"409":{"description":"Stale review or busy"},"428":{"description":"A quoted revision is required"},"503":{"description":"Check unavailable"}}
+    }},
+    "/v1/targets/{target}/refresh-usage":{"post":{
+      "operationId":"refreshUsage",
+      "description":"Requires the separate --billing session. Send an empty body and quote billing_review.revision. A refresh consumes the review even on fallback.",
+      "parameters":[{"name":"target","in":"path","required":true,"schema":{"type":"string","pattern":"^[a-zA-Z0-9_.-]+$"}},{"$ref":"#/components/parameters/Origin"},{"name":"If-Match","in":"header","required":true,"schema":{"type":"string","pattern":"^\"[0-9a-f]{64}\"$"}}],
+      "responses":{"200":{"description":"Usage refreshed or conservative fallback","content":{"application/json":{"schema":{"$ref":"#/components/schemas/BillingReceipt"}}}},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"description":"Unknown target"},"409":{"description":"Stale review or busy"},"428":{"description":"A quoted revision is required"},"503":{"description":"Refresh unavailable"}}
+    }},
+    "/v1/login-queue":{"get":{
+      "operationId":"reviewLoginQueue",
+      "description":"Requires a separate --login-queue session. Read the local service definition and available actions. No manager invocation.",
+      "responses":{"200":{"description":"Login queue review","content":{"application/json":{"schema":{"$ref":"#/components/schemas/LoginQueueReview"}}}},"403":{"$ref":"#/components/responses/Forbidden"},"503":{"description":"Queue unavailable or incompatible registration"}}
+    }},
+    "/v1/login-queue/{action}":{"post":{
+      "operationId":"changeLoginQueue",
+      "description":"Requires --login-queue and the current review from this session. Send an empty body. Install starts or resumes a matching service. Remove stops only an idle registered queue. Review again after a lost reply.",
+      "parameters":[{"name":"action","in":"path","required":true,"schema":{"type":"string","enum":["install","remove"]}},{"$ref":"#/components/parameters/Origin"},{"name":"If-Match","in":"header","required":true,"schema":{"type":"string","pattern":"^\"[0-9a-f]{64}\"$"}}],
+      "responses":{"200":{"description":"Registration confirmed","content":{"application/json":{"schema":{"type":"object","required":["version","installed"],"properties":{"version":{"const":1},"installed":{"type":"boolean"}}}}}},"403":{"$ref":"#/components/responses/Forbidden"},"409":{"description":"Stale review or unavailable action"},"428":{"description":"Supply the quoted review revision"},"503":{"description":"Change unconfirmed. Check the service file before retrying."}}
+    }},
+    "/v1/onboarding/overflow-preview":{"post":{
+      "operationId":"previewOverflow",
+      "description":"Requires onboarding access. Supply the quoted current shim review revision. Review a fixed list of owned workers or an empty list for local execution. No worker contact or write.",
+      "parameters":[{"$ref":"#/components/parameters/Origin"},{"$ref":"#/components/parameters/OverflowRevision"}],
+      "requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/OverflowSelection"}}}},
+      "responses":{"200":{"description":"Proposed settings and revision for overflow-apply only","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ShimReview"}}}},"400":{"description":"Malformed selection"},"403":{"$ref":"#/components/responses/Forbidden"},"409":{"description":"Stale or unavailable selection"},"428":{"description":"Missing or invalid revision"}}
+    }},
+    "/v1/onboarding/overflow-apply":{"post":{
+      "operationId":"applyOverflow",
+      "description":"Requires onboarding access. Repeat the selection with the quoted preview revision. Replaces only the movement settings and leaves the shim switch unchanged.",
+      "parameters":[{"$ref":"#/components/parameters/Origin"},{"$ref":"#/components/parameters/OverflowRevision"}],
+      "requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/OverflowSelection"}}}},
+      "responses":{"200":{"description":"Current shim review","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ShimReview"}}}},"400":{"description":"Malformed selection"},"403":{"$ref":"#/components/responses/Forbidden"},"409":{"description":"Stale review or write unconfirmed"},"428":{"description":"Missing or invalid revision"}}
+    }},
+    "/v1/onboarding/shims":{
+      "get":{
+        "operationId":"reviewShims",
+        "description":"Requires --onboard. Review this console's PATH, local target, eligible SSH destinations and existing links. Does not install tools or edit any shell profile.",
+        "responses":{"200":{"description":"Shim review","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ShimReview"}}}},"403":{"$ref":"#/components/responses/Forbidden"},"503":{"description":"Busy or incompatible installation or unreadable config"}}
+      },
+      "post":{
+        "operationId":"changeShims",
+        "description":"Requires --onboard and a current review from this session. Install adds missing links and enables interception. Enable and disable switch future invocations for all shells using this directory. Capture actions only edit save_output for future intercepted commands using this configuration. Output may contain credentials. Read the review again after an ambiguous reply.",
+        "parameters":[{"$ref":"#/components/parameters/Origin"},{"name":"If-Match","in":"header","required":true,"schema":{"type":"string","pattern":"^\"[0-9a-f]{64}\"$"}}],
+        "requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ShimChange"}}}},
+        "responses":{"200":{"description":"Updated shim review","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ShimReview"}}}},"400":{"description":"Invalid body"},"403":{"$ref":"#/components/responses/Forbidden"},"409":{"description":"Outdated review, unsupported action or write failed"},"413":{"description":"Request exceeds 64 KiB"},"428":{"description":"Missing or invalid quoted review revision"}}
+      }
+    },
+    "/v1/pairing":{"post":{
+      "operationId":"pairDevice",
+      "description":"Requires --pairing and the exact console Origin. A listen request returns an event stream. The short code appears once in the first event. Keep the stream open until completion or close it to cancel. Do not retry an unconfirmed approval automatically.",
+      "parameters":[{"$ref":"#/components/parameters/Origin"}],
+      "requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PairRequest"}}}},
+      "responses":{
+        "200":{"description":"Roster created, device approved, peer checked or pairing stream","content":{
+          "application/json":{"schema":{"oneOf":[{"$ref":"#/components/schemas/PairReceipt"},{"$ref":"#/components/schemas/PeerReport"}]}},
+          "text/event-stream":{"schema":{"type":"string"},"x-event-schemas":{
+            "listening":{"$ref":"#/components/schemas/PairInvitation"},
+            "paired":{"$ref":"#/components/schemas/PairReceipt"},
+            "failed":{"type":"object","required":["state"],"properties":{"state":{"const":"failed"}}}
+          }}
+        }},
+        "400":{"description":"Invalid request, address or code"},
+        "403":{"$ref":"#/components/responses/Forbidden"},
+        "409":{"description":"Pairing unavailable or unconfirmed. Inspect the roster before starting a fresh attempt."}
+      }
+    }},
+      "/v1/onboarding/ssh":{"get":{"operationId":"discoverSsh","description":"Requires --onboard. Lists literal aliases or MagicDNS names without opening SSH.","responses":{"200":{"description":"TargetCandidates","content":{"application/json":{"schema":{"$ref":"#/components/schemas/TargetCandidates"}}}},"403":{"$ref":"#/components/responses/Forbidden"},"503":{"description":"Discovery unavailable"}}}},
+      "/v1/onboarding/tailnet":{"get":{"operationId":"discoverTailnet","description":"Requires --onboard. Lists literal aliases or MagicDNS names without opening SSH.","responses":{"200":{"description":"TargetCandidates","content":{"application/json":{"schema":{"$ref":"#/components/schemas/TargetCandidates"}}}},"403":{"$ref":"#/components/responses/Forbidden"},"503":{"description":"Discovery unavailable"}}}},
+      "/v1/onboarding/machines":{"post":{"operationId":"findMachines","description":"Requires --onboard. Lists the machines on the member's tailnet or in ~/.ssh/config, with a reason for each one it skips. With check, it connects to each eligible machine that is not yet a target, at most 8 at a time and for at most 10 seconds each, using the member's own SSH, and runs only uname, a processor count, a memory size and $HOME. A device that publishes SSH host keys to the tailnet is checked with only those keys. Nothing is installed or copied, and no worker is started. Add the chosen machines with a TargetChange whose target source is machines.","parameters":[{"$ref":"#/components/parameters/Origin"}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/MachineQuery"}}}},"responses":{"200":{"description":"Machines","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Machines"}}}},"400":{"description":"Invalid request"},"403":{"$ref":"#/components/responses/Forbidden"},"503":{"description":"Tailscale is missing, not running or logged out, or the SSH config is unreadable. The body has an error message."}}}},
+      "/v1/onboarding/manage-preview":{"post":{"operationId":"previewConnectionUpdate","parameters":[{"$ref":"#/components/parameters/Origin"}],"description":"Requires --connections. Use the management revision from this target in this session. Validate an edit, provider reuse or disconnection without writing.","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ConnectionUpdate"}}}},"responses":{"200":{"description":"Reviewed settings","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ConnectionReview"}}}},"400":{"description":"Invalid change or unsupported settings"},"403":{"$ref":"#/components/responses/Forbidden"}}}},
+      "/v1/onboarding/manage-apply":{"post":{"operationId":"applyConnectionUpdate","parameters":[{"$ref":"#/components/parameters/Origin"},{"name":"If-Match","in":"header","required":true,"schema":{"type":"string","pattern":"^\"[0-9a-f]{64}\"$"}}],"description":"Requires --connections. Use the management revision from this target in this session. Send the quoted review revision as If-Match. Refuses active work. Keeps remote resources, credentials and history.","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ConnectionUpdate"}}}},"responses":{"200":{"description":"Reviewed settings","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ConnectionReview"}}}},"400":{"description":"Invalid change or unsupported settings"},"403":{"$ref":"#/components/responses/Forbidden"},"409":{"description":"Change, destination or permissions changed, or work still in progress"},"428":{"description":"Missing review"}}}},
+      "/v1/onboarding/preview":{"post":{"operationId":"previewTargets","parameters":[{"$ref":"#/components/parameters/Origin"}],"description":"Requires --onboard. Validate the change without writing. No existing target or provider can be replaced.","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TargetChange"}}}},"responses":{"200":{"description":"TargetReview","content":{"application/json":{"schema":{"$ref":"#/components/schemas/TargetReview"}}}},"403":{"$ref":"#/components/responses/Forbidden"},"400":{"description":"Invalid target or config"},"413":{"description":"Request exceeds 64 KiB"}}}},
+      "/v1/onboarding/apply":{"post":{"operationId":"applyTargets","parameters":[{"$ref":"#/components/parameters/Origin"},{"name":"If-Match","in":"header","required":true,"schema":{"type":"string","pattern":"^\"[0-9a-f]{64}\"$"}}],"description":"Requires --onboard. Repeat the exact preview body and quote the revision from this session. Verify target names after a lost response.","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TargetChange"}}}},"responses":{"200":{"description":"TargetReview","content":{"application/json":{"schema":{"$ref":"#/components/schemas/TargetReview"}}}},"403":{"$ref":"#/components/responses/Forbidden"},"400":{"description":"Invalid target or config"},"413":{"description":"Request exceeds 64 KiB"},"409":{"description":"Change could not be confirmed. Check the current targets and preview again."},"428":{"description":"Missing or invalid quoted preview revision"}}}},
+    "/v1/sessions/{lease}/attach":{"post":{
+      "operationId":"attachTerminal",
+      "description":"Requires xt ui --submit, the exact Origin and Content-Length 0. Exclusively attach to a live member terminal. A server-sent event stream begins with attached, replays the last MiB of the transcript and follows new output. Event data is JSON. Heartbeats are comments. A disconnect leaves the terminal running. Always use a fresh attachment for reconnects. Never retry uncertain input.",
+      "parameters":[
+        {"name":"lease","in":"path","required":true,"schema":{"type":"string","pattern":"^l-[a-f0-9-]{22}$"}},
+        {"$ref":"#/components/parameters/Origin"}
+      ],
+      "responses":{
+        "200":{"description":"Terminal output and connection state","content":{"text/event-stream":{"schema":{"type":"string"},"x-event-schemas":{
+          "attached":{"$ref":"#/components/schemas/Attached"},
+          "output":{"$ref":"#/components/schemas/TerminalOutput"},
+          "detached":{"type":"object","required":["offset"],"properties":{"offset":{"type":"integer"}}},
+          "ended":{"type":"object","required":["state","exit"],"properties":{"state":{"type":"string"},"exit":{"type":["integer","null"]}}}
+        }}}},
+        "403":{"$ref":"#/components/responses/Forbidden"},
+        "404":{"description":"Invalid lease ID"},
+        "409":{"description":"Session unavailable or terminal already attached"},
+        "429":{"description":"Eight attachments already open"},
+        "503":{"description":"Configuration unavailable"}
+      }
+    }},
+    "/v1/sessions/{lease}/restore":{"post":{
+      "operationId":"restoreTerminal",
+      "description":"Requires xt ui --submit, the exact Origin and Content-Length 0. Exclusively attach to a live member terminal. The restoring event reports a starting byte offset and a fixed transcript length. Replay output and geometry in order, starting from a 24 by 80 screen or a matching in-memory checkpoint. A starting offset of zero discards any checkpoint. Only attached issues a keyboard key and marks the switch to live output at the advertised length. Event data is JSON. Heartbeats are comments. A disconnect leaves the terminal running. Always use a fresh attachment for reconnects. Never retry uncertain input.",
+      "parameters":[
+        {"name":"lease","in":"path","required":true,"schema":{"type":"string","pattern":"^l-[a-f0-9-]{22}$"}},
+        {"name":"from","in":"query","description":"Byte offset of a saved screen and streaming decoder for this run. Omit for a full rebuild. An offset beyond the log length or a correction to earlier window geometry starts over.","schema":{"type":"integer","minimum":0}},
+        {"$ref":"#/components/parameters/Origin"}
+      ],
+      "responses":{
+        "200":{"description":"Terminal output and connection state","content":{"text/event-stream":{"schema":{"type":"string"},"x-event-schemas":{
+          "restoring":{"type":"object","required":["version","run","offset","length"],"properties":{"version":{"const":1},"run":{"type":"string"},"offset":{"type":"integer","minimum":0},"length":{"type":"integer","minimum":0}}},
+          "geometry":{"type":"object","required":["offset","rows","columns"],"properties":{"offset":{"type":"integer","minimum":0},"rows":{"type":"integer","minimum":1,"maximum":65535},"columns":{"type":"integer","minimum":1,"maximum":65535}}},
+          "attached":{"$ref":"#/components/schemas/Attached"},
+          "output":{"$ref":"#/components/schemas/TerminalOutput"},
+          "detached":{"type":"object","required":["offset"],"properties":{"offset":{"type":"integer"}}},
+          "ended":{"type":"object","required":["state","exit"],"properties":{"state":{"type":"string"},"exit":{"type":["integer","null"]}}}
+        }}}},
+        "403":{"$ref":"#/components/responses/Forbidden"},
+        "404":{"description":"Invalid lease ID or offset"},
+        "409":{"description":"Session unavailable or terminal already attached"},
+        "429":{"description":"Eight attachments already open"},
+        "503":{"description":"Configuration unavailable"}
+      }
+    }},
+    "/v1/terminals/{key}":{"post":{
+      "operationId":"terminalInput",
+      "description":"Requires xt ui --submit, the exact Origin and application/json. Use the attachment key from the attached event. Start at sequence 1, with one message in flight. Wait for each reply before sending more. Data must be canonical base64 for 1 to 4096 input bytes. A reply confirms a write to the channel. Detach waits for acknowledgement from the remote or local PTY owner.",
+      "parameters":[{"$ref":"#/components/parameters/RequestKey"},{"$ref":"#/components/parameters/Origin"}],
+      "requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TerminalInput"}}}},
+      "responses":{
+        "200":{"description":"Input accepted","content":{"application/json":{"schema":{"$ref":"#/components/schemas/TerminalAck"}}}},
+        "400":{"description":"Malformed terminal operation"},
+        "403":{"$ref":"#/components/responses/Forbidden"},
+        "404":{"description":"Invalid attachment key"},
+        "409":{"description":"Disconnected, busy or out of sequence"},
+        "413":{"description":"Request exceeds 64 KiB"},
+        "503":{"description":"Input unconfirmed. Do not retry."}
+      }
+    }},
+    "/v1/requests/{key}":{
+      "parameters":[{"$ref":"#/components/parameters/RequestKey"}],
+      "post":{
+        "operationId":"submit",
+        "description":"Requires xt ui --submit, exact Origin, application/json and a single Content-Length up to 65536. Runs as the console owner in the launch directory. Use a new random key per intent. Only repeat a request with the original key and arguments. On any lost response, look up that key. A new key can start work again.",
+        "parameters":[{"$ref":"#/components/parameters/Origin"}],
+        "requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Submission"}}}},
+        "responses":{
+          "200":{"$ref":"#/components/responses/Request"},
+          "202":{"$ref":"#/components/responses/Request"},
+          "400":{"description":"Invalid request or unsupported arguments"},
+          "403":{"$ref":"#/components/responses/Forbidden"},
+          "404":{"description":"Invalid key"},
+          "408":{"description":"Body read timed out"},
+          "409":{"description":"The key is already bound to different arguments, directory or configuration path"},
+          "413":{"description":"Request exceeds 64 KiB"},
+          "429":{"description":"The console has 64 outstanding workers"},
+          "503":{"description":"Admission unconfirmed. Check the original key before retrying."}
+        }
+      },
+      "get":{
+        "operationId":"requestStatus",
+        "description":"Requires xt ui --submit. Use the returned run ID for placement and output. Lease and session IDs are allocated before the grant. Check for a successful exit before using them.",
+        "responses":{
+          "200":{"$ref":"#/components/responses/Request"},
+          "403":{"$ref":"#/components/responses/Forbidden"},
+          "404":{"description":"No recorded claim for this key"},
+          "503":{"description":"State unavailable"}
+        }
+      }
+    },
+    "/v1/requests/{key}/cancel":{"post":{
+      "operationId":"cancelRequest",
+      "description":"Requires xt ui --submit, the exact console Origin and Content-Length 0. Request cooperative cancellation by submission key. Release is irreversible. Check the final receipt for the outcome.",
+      "parameters":[{"$ref":"#/components/parameters/RequestKey"},{"$ref":"#/components/parameters/Origin"}],
+      "responses":{
+        "202":{"description":"Stop requested","content":{"application/json":{"schema":{"$ref":"#/components/schemas/RequestCancellation"}}}},
+        "403":{"$ref":"#/components/responses/Forbidden"},
+        "404":{"description":"No recorded claim"},
+        "409":{"description":"No active request or operation cannot be cancelled"},
+        "503":{"description":"State unavailable"}
+      }
+    }},
+    "/v1/snapshot":{"get":{
+      "operationId":"activity",
+      "responses":{
+        "200":{"description":"Live requests, up to 100 finished runs, targets and monthly usage","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Snapshot"}}}},
+        "403":{"$ref":"#/components/responses/Forbidden"},
+        "503":{"description":"Local state or configuration unavailable","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+      }
+    }},
+    "/v1/events":{"get":{
+      "operationId":"events",
+      "responses":{
+        "200":{"description":"Server-sent events, about every two seconds. Each snapshot event has one JSON Snapshot in the data field. The first arrives immediately. While no snapshot can be built, a problem event replaces it and the stream stays open. The next snapshot means the problem has cleared. Reconnect to get current state. A connection refused on every attempt means the console has ended. Its link does not work for a new console.","content":{"text/event-stream":{"schema":{"type":"string"},"x-event-schemas":{
+          "snapshot":{"$ref":"#/components/schemas/Snapshot"},
+          "problem":{"$ref":"#/components/schemas/Problem"}
+        }}}},
+        "403":{"$ref":"#/components/responses/Forbidden"}
+      }
+    }},
+    "/v1/activity":{"post":{
+      "operationId":"reportActivity",
+      "description":"Only for a console with an expiry, such as an admin console started by the desktop menu. Requires the exact Origin and Content-Length 0. Records that a person is using this session and returns the new deadlines. Every authenticated POST counts as use. Reads and event streams never do.",
+      "parameters":[{"$ref":"#/components/parameters/Origin"}],
+      "responses":{
+        "200":{"description":"Updated deadlines","content":{"application/json":{"schema":{"type":"object","required":["version","expiry"],"properties":{"version":{"const":1},"expiry":{"$ref":"#/components/schemas/Expiry"}}}}}},
+        "403":{"$ref":"#/components/responses/Forbidden"},
+        "404":{"description":"This console has no expiry"}
+      }
+    }},
+    "/v1/runs/{id}/cancel":{"post":{
+      "operationId":"cancelRun",
+      "description":"Requires xt ui --controls. Send an empty body with Content-Length 0 and the exact console Origin. Requests cancellation from the live owner. Monitor the run for the final outcome.",
+      "parameters":[
+        {"name":"id","in":"path","required":true,"schema":{"type":"string","pattern":"^[0-9a-f-]{22}$"}},
+        {"name":"Origin","in":"header","required":true,"schema":{"type":"string"}}
+      ],
+      "responses":{
+        "202":{"description":"Cancellation requested","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Cancellation"}}}},
+        "403":{"$ref":"#/components/responses/Forbidden"},
+        "404":{"description":"Unknown or invalid run ID"},
+        "409":{"description":"Run ended or owner unavailable"}
+      }
+    }},
+    "/v1/targets/{target}/login":{"post":{"operationId":"startProviderLogin","description":"Requires --onboard. External credential helpers also require --submit. Send an empty body and a quoted If-Match header. Use login.revision to request an OAuth authorization URL. Open the returned URL on the console machine. Follow login.attempt in snapshots for the outcome.","parameters":[{"name":"target","in":"path","required":true,"schema":{"type":"string","pattern":"^[a-zA-Z0-9_.-]+$"}},{"$ref":"#/components/parameters/Origin"},{"name":"If-Match","in":"header","required":true,"schema":{"type":"string","pattern":"^\"[0-9a-f]{64}\"$"}}],"responses":{"200":{"description":"Action accepted","content":{"application/json":{"schema":{"$ref":"#/components/schemas/LoginStart"}}}},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"description":"Unknown login target"},"409":{"description":"Stale review or conflicting operation"},"428":{"description":"A single quoted review is required"},"503":{"description":"Login unavailable"}}}},
+    "/v1/targets/{target}/check-login":{"post":{"operationId":"checkProviderLogin","description":"Requires --onboard. External credential helpers also require --submit. Send an empty body and a quoted If-Match header. Use login.revision to check local storage and expiry. The session remembers the dated result for targets using this provider. No provider request.","parameters":[{"name":"target","in":"path","required":true,"schema":{"type":"string","pattern":"^[a-zA-Z0-9_.-]+$"}},{"$ref":"#/components/parameters/Origin"},{"name":"If-Match","in":"header","required":true,"schema":{"type":"string","pattern":"^\"[0-9a-f]{64}\"$"}}],"responses":{"200":{"description":"Action accepted","content":{"application/json":{"schema":{"$ref":"#/components/schemas/LoginCheck"}}}},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"description":"Unknown login target"},"409":{"description":"Stale review or conflicting operation"},"428":{"description":"A single quoted review is required"},"503":{"description":"Login unavailable"}}}},
+    "/v1/targets/{target}/cancel-login":{"post":{"operationId":"cancelProviderLogin","description":"Requires --onboard. External credential helpers also require --submit. Send an empty body and a quoted If-Match header. Use login.attempt.id to stop waiting for this authorization. No existing credential is removed.","parameters":[{"name":"target","in":"path","required":true,"schema":{"type":"string","pattern":"^[a-zA-Z0-9_.-]+$"}},{"$ref":"#/components/parameters/Origin"},{"name":"If-Match","in":"header","required":true,"schema":{"type":"string","pattern":"^\"[0-9a-f]{64}\"$"}}],"responses":{"200":{"description":"Action accepted","content":{"application/json":{"schema":{"$ref":"#/components/schemas/LoginCancellation"}}}},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"description":"Unknown login target"},"409":{"description":"Stale review or conflicting operation"},"428":{"description":"A single quoted review is required"},"503":{"description":"Login unavailable"}}}},
+    "/v1/targets/{target}/probe":{"post":{
+      "operationId":"probeTarget",
+      "description":"Requires xt ui --probes. Send an empty body with Content-Length 0 and the quoted probe.revision of an owned target from this session. Checks capacity and either installed software or the pinned container image and its cache status. It may run the configured local engine client, install a helper on the worker or exchange signed rosters. It never downloads an image. Read the snapshot again for the new observations.",
+      "parameters":[
+        {"name":"target","in":"path","required":true,"schema":{"type":"string","pattern":"^[a-zA-Z0-9_.-]+$"}},
+        {"$ref":"#/components/parameters/Origin"},
+        {"name":"If-Match","in":"header","required":true,"schema":{"type":"string","pattern":"^\"[0-9a-f]{64}\"$"}}
+      ],
+      "responses":{
+        "200":{"description":"Check completed","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ProbeReceipt"}}}},
+        "403":{"$ref":"#/components/responses/Forbidden"},
+        "404":{"description":"Unknown target"},
+        "409":{"description":"Another probe is in progress or review changed"},
+        "428":{"description":"A single quoted review is required"},
+        "502":{"description":"Check failed. A signed roster exchange may already have occurred."},
+        "503":{"description":"Configuration, identity or local state unavailable"}
+      }
+    }},
+    "/v1/targets/{target}/hold":{"post":{
+      "operationId":"holdTarget",
+      "description":"Requires xt ui --controls. Send an empty body with Content-Length 0, the exact console Origin and the target's quoted hold_revision from the snapshot. Reread the hold after a conflict.",
+      "parameters":[
+        {"name":"target","in":"path","required":true,"schema":{"type":"string","pattern":"^[a-zA-Z0-9_.-]+$"}},
+        {"name":"Origin","in":"header","required":true,"schema":{"type":"string"}},
+        {"name":"If-Match","in":"header","required":true,"schema":{"type":"string","pattern":"^\"[0-9a-f]{64}\"$"}}
+      ],
+      "responses":{
+        "200":{"description":"Target hold updated","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Hold"}}}},
+        "403":{"$ref":"#/components/responses/Forbidden"},
+        "404":{"description":"Unknown target"},
+        "409":{"description":"Changed hold or unavailable state"},
+        "428":{"description":"A single quoted revision is required"},
+        "503":{"description":"Configuration unavailable"}
+      }
+    }},
+    "/v1/targets/{target}/unhold":{"post":{
+      "operationId":"unholdTarget",
+      "description":"Requires xt ui --controls. Send an empty body with Content-Length 0, the exact console Origin and the target's quoted hold_revision from the snapshot. Reread the hold after a conflict.",
+      "parameters":[
+        {"name":"target","in":"path","required":true,"schema":{"type":"string","pattern":"^[a-zA-Z0-9_.-]+$"}},
+        {"name":"Origin","in":"header","required":true,"schema":{"type":"string"}},
+        {"name":"If-Match","in":"header","required":true,"schema":{"type":"string","pattern":"^\"[0-9a-f]{64}\"$"}}
+      ],
+      "responses":{
+        "200":{"description":"Target hold updated","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Hold"}}}},
+        "403":{"$ref":"#/components/responses/Forbidden"},
+        "404":{"description":"Unknown target"},
+        "409":{"description":"Changed hold or unavailable state"},
+        "428":{"description":"A single quoted revision is required"},
+        "503":{"description":"Configuration unavailable"}
+      }
+    }},
+    "/v1/usage/{month}":{"get":{
+      "operationId":"monthlyUsage",
+      "parameters":[{"name":"month","in":"path","required":true,"schema":{"$ref":"#/components/schemas/Month"}}],
+      "responses":{
+        "200":{"description":"Local UTC month. Outstanding CI reservations also reduce the current month's available budget.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Spending"}}}},
+        "400":{"description":"Invalid month"},
+        "403":{"$ref":"#/components/responses/Forbidden"},
+        "404":{"description":"Unavailable in the demo"},
+        "503":{"description":"Local state or configuration unavailable"}
+      }
+    }},
+    "/v1/runs/{id}/approve":{"post":{
+      "operationId":"approveRun",
+      "description":"Requires xt ui --approvals. Send an empty body with Content-Length 0 and the exact console Origin. Quote the revision of the request reviewed by the operator. On conflict, reread the run before seeking a fresh decision.",
+      "parameters":[
+        {"name":"id","in":"path","required":true,"schema":{"type":"string","pattern":"^[0-9a-f-]{22}$"}},
+        {"name":"Origin","in":"header","required":true,"schema":{"type":"string"}},
+        {"name":"If-Match","in":"header","required":true,"schema":{"type":"string","pattern":"^\"[0-9a-f]{64}\"$"}}
+      ],
+      "responses":{
+        "200":{"description":"Decision recorded","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Decision"}}}},
+        "403":{"$ref":"#/components/responses/Forbidden"},
+        "404":{"description":"Invalid run path"},
+        "409":{"description":"Quote changed, request unavailable or decision could not be recorded"},
+        "428":{"description":"A single quoted revision is required"}
+      }
+    }},
+    "/v1/runs/{id}/deny":{"post":{
+      "operationId":"denyRun",
+      "description":"Requires xt ui --approvals. Send an empty body with Content-Length 0 and the exact console Origin. Quote the revision of the request reviewed by the operator. On conflict, reread the run before seeking a fresh decision.",
+      "parameters":[
+        {"name":"id","in":"path","required":true,"schema":{"type":"string","pattern":"^[0-9a-f-]{22}$"}},
+        {"name":"Origin","in":"header","required":true,"schema":{"type":"string"}},
+        {"name":"If-Match","in":"header","required":true,"schema":{"type":"string","pattern":"^\"[0-9a-f]{64}\"$"}}
+      ],
+      "responses":{
+        "200":{"description":"Decision recorded","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Decision"}}}},
+        "403":{"$ref":"#/components/responses/Forbidden"},
+        "404":{"description":"Invalid run path"},
+        "409":{"description":"Quote changed, request unavailable or decision could not be recorded"},
+        "428":{"description":"A single quoted revision is required"}
+      }
+    }},
+    "/v1/runs/{id}/log/search":{"post":{
+      "operationId":"searchRunLog",
+      "description":"Read-only search. Send a single literal (1 to 4096 UTF-8 bytes) in a same-origin JSON POST. Matches use the saved bytes, including terminal escapes. Each page scans up to 1 MiB of match starts and returns up to 24 non-overlapping occurrences with up to 768 bytes of context per side. Repeat with from set to next and the same end until next is null, including after empty pages.",
+      "parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","pattern":"^[a-zA-Z0-9-]{1,64}$"}}],
+      "requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/LogSearch"}}}},
+      "responses":{
+        "200":{"description":"Matching excerpts and continuation offset","content":{"application/json":{"schema":{"$ref":"#/components/schemas/LogMatches"}}}},
+        "400":{"description":"Invalid search"},
+        "403":{"$ref":"#/components/responses/Forbidden"},
+        "404":{"description":"Run or saved output unavailable"},
+        "409":{"description":"Offset or end outside the saved log"},
+        "413":{"description":"Request larger than 64 KiB"},
+        "503":{"description":"Cannot read saved output"}
+      }
+    }},
+    "/v1/runs/{id}/log":{"get":{
+      "operationId":"followRunLog",
+      "description":"Read-only server-sent events. Each log frame carries base64 bytes at offset. Start with the last 65536 bytes. Resume from offset plus decoded length. On reset discard the old text and decoder, including after a cursor falls outside the tail. Process data before stopping on done. A closed connection without done may be resumed. No terminal input or job control.",
+      "parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","pattern":"^[a-zA-Z0-9-]{1,64}$"}},{"name":"from","in":"query","schema":{"type":"integer","minimum":0}}],
+      "responses":{
+        "200":{"description":"Run output and idle comments","content":{"text/event-stream":{"schema":{"type":"string"},"x-event-schemas":{"log":{"$ref":"#/components/schemas/LogFrame"}}}}},
+        "403":{"$ref":"#/components/responses/Forbidden"},
+        "404":{"description":"Unknown run or invalid cursor"}
+      }
+    }},
+    "/v1/runs/{id}":{"get":{
+      "operationId":"runDetail",
+      "parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","pattern":"^[a-zA-Z0-9-]{1,64}$"}}],
+      "responses":{
+        "200":{"description":"A run, its placement and resource receipts and log tail","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Detail"}}}},
+        "403":{"$ref":"#/components/responses/Forbidden"},
+        "404":{"description":"No readable run with that exact ID"}
+      }
+    }}
+  },
+  "components":{
+    "securitySchemes":{"session":{"type":"http","scheme":"bearer"}},
+    "parameters":{
+      "RequestKey":{"in":"path","name":"key","required":true,"schema":{"$ref":"#/components/schemas/RequestKey"}},
+      "OverflowRevision":{"in":"header","name":"If-Match","required":true,"schema":{"type":"string","pattern":"^\"[0-9a-f]{64}\"$"}},
+      "Origin":{"in":"header","name":"Origin","required":true,"schema":{"type":"string"}}
+    },
+    "responses":{
+      "Forbidden":{"description":"Missing or invalid session, permission, host or origin"},
+      "Request":{"description":"Durable request status","content":{"application/json":{"schema":{"$ref":"#/components/schemas/RequestReceipt"}}}}
+    },
+    "schemas":{
+      "LogSearch":{"type":"object","additionalProperties":false,"required":["search"],
+        "properties":{"search":{"type":"string","minLength":1,"maxLength":4096,"pattern":"^[^\\n]+$"},
+          "ignore_case":{"type":"boolean","default":false,"description":"Ignore ASCII letter case"},
+          "limit":{"type":"integer","minimum":1,"maximum":24,"default":24,"description":"Maximum matches in this page. Use 1 to check for the first hit across a set of logs."},
+          "from":{"type":"integer","minimum":0,"default":0},"end":{"type":["integer","null"],"minimum":0}}},
+      "LogMatches":{"type":"object","additionalProperties":false,"required":["end","next","hits"],
+        "properties":{"end":{"type":"integer","minimum":0},"next":{"type":["integer","null"],"minimum":0},
+          "hits":{"type":"array","maxItems":24,"items":{"type":"object","additionalProperties":false,
+            "required":["offset","before","matched","after"],"properties":{"offset":{"type":"integer","minimum":0},
+              "before":{"type":"string"},"matched":{"type":"string"},"after":{"type":"string"}}}}}},
+      "LogFrame":{"type":"object","additionalProperties":false,"required":["offset","data","reset","done"],
+        "properties":{"offset":{"type":"integer","minimum":0},"data":{"type":"string","contentEncoding":"base64","maxLength":87384},"reset":{"type":"boolean"},"done":{"type":"boolean"}}},
+      "RequestKey":{"type":"string","pattern":"^[a-f0-9]{32}$"},
+      "Attached":{
+        "type":"object","required":["version","attachment","run","offset"],
+        "properties":{"version":{"const":1},"attachment":{"$ref":"#/components/schemas/RequestKey"},"run":{"type":"string"},"offset":{"type":"integer","minimum":0}}
+      },
+      "TerminalOutput":{
+        "type":"object","required":["offset","data"],
+        "properties":{"offset":{"type":"integer","minimum":0},"data":{"type":"string","contentEncoding":"base64"}}
+      },
+      "TerminalInput":{
+        "type":"object","additionalProperties":false,"required":["sequence","action"],
+        "properties":{"sequence":{"type":"integer","minimum":1},"action":{"type":"object","oneOf":[
+          {"additionalProperties":false,"required":["data"],"properties":{"data":{"type":"string","contentEncoding":"base64","minLength":4,"maxLength":5464}}},
+          {"additionalProperties":false,"required":["rows","columns"],"properties":{"rows":{"type":"integer","minimum":1,"maximum":1000},"columns":{"type":"integer","minimum":1,"maximum":1000}}},
+          {"additionalProperties":false,"required":["detach"],"properties":{"detach":{"const":true}}}
+        ]}}
+      },
+      "TerminalAck":{
+        "type":"object","required":["version","sequence"],"properties":{"version":{"const":1},"sequence":{"type":"integer","minimum":1}}
+      },
+      "RequestCancellation":{
+        "type":"object","required":["version","id","cancellation_requested"],
+        "properties":{"version":{"const":1},"id":{"$ref":"#/components/schemas/RequestKey"},"cancellation_requested":{"const":true}}
+      },
+      "RequestReceipt":{
+        "type":"object","required":["version","id","operation","state","started","ended","run","lease","exit","error","cancellation_requested"],
+        "properties":{
+          "version":{"const":1},"id":{"$ref":"#/components/schemas/RequestKey"},"operation":{"enum":["run","lease","exec","session","release"]},
+          "state":{"enum":["running","finished","unknown"],"description":"Running includes queue and approval waits. Unknown means the worker left no final receipt. Never assume it is safe to start another command."},
+          "started":{"type":"integer"},"ended":{"type":["integer","null"]},"run":{"type":["string","null"]},
+          "lease":{"type":["string","null"]},"exit":{"type":["integer","null"]},"error":{"type":["string","null"]},
+          "retry_of":{"type":["string","null"],"description":"First attempt if run now names a retry."},
+          "cancellation_requested":{"type":"boolean"}
+        }
+      },
+      "StringList":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":512},
+      "Submission":{
+        "type":"object","required":["operation","arguments"],"additionalProperties":false,
+        "properties":{"operation":{"type":"string"},"arguments":{"type":"object"}},
+        "oneOf":[
+          {"properties":{"operation":{"const":"run"},"arguments":{"$ref":"#/components/schemas/RunInput"}}},
+          {"properties":{"operation":{"const":"lease"},"arguments":{"$ref":"#/components/schemas/LeaseInput"}}},
+          {"properties":{"operation":{"const":"session"},"arguments":{"$ref":"#/components/schemas/SessionInput"}}},
+          {"properties":{"operation":{"const":"exec"},"arguments":{"$ref":"#/components/schemas/ExecInput"}}},
+          {"properties":{"operation":{"const":"release"},"arguments":{"$ref":"#/components/schemas/ReleaseInput"}}}
+        ]
+      },
+      "RunInput":{
+        "allOf":[{"not":{"required":["retry_preempted","shard"],"properties":{"retry_preempted":{"const":true}}}}],
+        "dependentRequired":{"dirty":["files"]},
+        "not":{"required":["files","no_source"],"properties":{"no_source":{"const":true}}},
+        "type":"object","additionalProperties":false,"required":["command"],
+        "properties":{
+          "target":{"type":"string","minLength":1},
+          "need":{"$ref":"#/components/schemas/StringList"},
+          "files":{"$ref":"#/components/schemas/StringList","description":"Only these relative paths, directories or globs. Git ignore rules do not apply."},
+          "retry_preempted":{"type":"boolean","default":false,"description":"Allow one retry on another compatible offline VM after confirmed owner handback. For commands safe to repeat."},
+          "dirty":{"type":"boolean","description":"Allow selected files on a provider. Requires files."},
+          "timeout":{"type":"string","minLength":1},
+          "workspace":{"type":"string","minLength":1},
+          "no_source":{"type":"boolean","description":"Skip source transfer. Use the current local directory, a persistent host worker directory or an empty container workspace. Incompatible with files and project-tools."},
+          "paid":{"enum":["never","ask"],"default":"never"},
+          "junit":{"$ref":"#/components/schemas/StringList"},
+          "artifact":{"$ref":"#/components/schemas/StringList"},
+          "secret":{"type":"array","minItems":1,"maxItems":32,"items":{"type":"string","maxLength":128,"pattern":"^[A-Za-z_][A-Za-z0-9_]*$"},"description":"Names only. Provider-held secrets require an executor that supports the selection."},
+          "fail_on_test_failures":{"type":"boolean"},
+          "shard":{"type":"integer","minimum":2,"maximum":64},
+          "command":{"$ref":"#/components/schemas/StringList"}
+        }
+      },
+      "LeaseInput":{
+        "type":"object","additionalProperties":false,"required":[],
+        "properties":{
+          "target":{"type":"string","minLength":1},
+          "need":{"$ref":"#/components/schemas/StringList"},
+          "workspace":{"type":"string","minLength":1},
+          "no_source":{"type":"boolean","description":"Use the local directory or a persistent worker directory without transferring source. Incompatible with files and project-tools."},
+          "ttl":{"type":"string","minLength":1},
+          "idle":{"type":"string","minLength":1}
+        }
+      },
+      "SessionInput":{
+        "type":"object","additionalProperties":false,"required":["command"],
+        "properties":{
+          "share":{"type":"array","minItems":1,"maxItems":32,"uniqueItems":true,"items":{"$ref":"#/components/schemas/PublicDeviceKey"},"description":"Paired device public keys allowed to attach to this terminal. Requires cap:shared_sessions and worker authorisation. Omit for private use."},
+          "port":{"type":"array","minItems":1,"maxItems":512,"items":{"type":"string","pattern":"^[0-9]+(:[0-9]+)?$"},"description":"Unique local TCP ports, each LOCAL or LOCAL:REMOTE from 1 to 65535. Both ends use IPv4 loopback. Requires cap:ports."},
+          "command":{"$ref":"#/components/schemas/StringList"},
+          "name":{"type":"string","minLength":1},
+          "target":{"type":"string","minLength":1},
+          "need":{"$ref":"#/components/schemas/StringList"},
+          "workspace":{"type":"string","minLength":1},
+          "no_source":{"type":"boolean","description":"Use the local directory or a persistent worker directory without transferring source. Incompatible with files and project-tools."},
+          "ttl":{"type":"string","minLength":1}
+        }
+      },
+      "ExecInput":{
+        "type":"object","additionalProperties":false,"required":["lease", "command"],
+        "properties":{
+          "lease":{"type":"string","pattern":"^l-[0-9a-fA-F-]{22}$"},
+          "command":{"$ref":"#/components/schemas/StringList"},
+          "sync":{"type":"boolean"},
+          "timeout":{"type":"string","minLength":1},
+          "junit":{"$ref":"#/components/schemas/StringList"},
+          "artifact":{"$ref":"#/components/schemas/StringList"},
+          "secret":{"type":"array","minItems":1,"maxItems":32,"items":{"type":"string","maxLength":128,"pattern":"^[A-Za-z_][A-Za-z0-9_]*$"},"description":"Names only. Provider-held secrets require an executor that supports the selection."},
+          "fail_on_test_failures":{"type":"boolean"}
+        }
+      },
+      "ReleaseInput":{
+        "type":"object","additionalProperties":false,"required":["lease"],
+        "properties":{
+          "lease":{"type":"string","pattern":"^l-[0-9a-fA-F-]{22}$"}
+        }
+      },
+      "Cancellation":{
+        "type":"object","required":["version","run","cancellation_requested"],
+        "properties":{"version":{"const":1},"run":{"type":"string"},"cancellation_requested":{"const":true}}
+      },
+      "Hold":{
+        "type":"object","required":["version","target","held"],
+        "properties":{"version":{"const":1},"target":{"type":"string"},"held":{"type":"boolean"}}
+      },
+      "Decision":{
+        "type":"object","required":["version","run","approved"],
+        "properties":{"version":{"const":1},"run":{"type":"string"},"approved":{"type":"boolean"}}
+      },
+      "Month":{"type":"string","pattern":"^[0-9]{4}-(0[1-9]|1[0-2])$"},
+      "Account":{
+        "type":["object","null"],"required":["member","team"],
+        "properties":{"member":{"type":"string"},"team":{"type":["string","null"]}}
+      },
+      "Principal":{
+        "type":["object","null"],"required":["name","key","issuer"],
+        "properties":{"name":{"type":"string"},"key":{"type":"string"},"issuer":{"type":"string"}}
+      },
+      "Limit":{
+        "type":"object","required":["scope","name","period","limit_usd_micros","remaining_usd_micros"],
+        "properties":{
+          "scope":{"enum":["agent","member","team"]},"name":{"type":"string"},"period":{"enum":["monthly","lifetime"]},
+          "limit_usd_micros":{"type":"integer"},"remaining_usd_micros":{"type":"integer"}
+        }
+      },
+      "Review":{
+        "type":["object","null"],"required":["revision","request"],
+        "properties":{
+          "revision":{"type":"string","pattern":"^[0-9a-f]{64}$"},
+          "request":{
+            "type":"object","required":["run","agent","command_key","tree","target","maximum_units","maximum_usd_micros","over_budget"],
+            "properties":{
+              "run":{"type":"string"},"agent":{"$ref":"#/components/schemas/Principal"},
+              "command_key":{"type":"string"},"tree":{"type":["string","null"]},"target":{"type":"string"},
+              "minimum_minutes":{"type":"integer","minimum":1,"description":"Minimum billing period bound to this spending request."},
+              "maximum_units":{"type":"number"},"maximum_usd_micros":{"type":["integer","null"]},
+              "over_budget":{"type":"boolean"},"account":{"$ref":"#/components/schemas/Account"},
+              "limits":{"type":"array","items":{"$ref":"#/components/schemas/Limit"}}
+            }
+          }
+        }
+      },
+      "Totals":{
+        "type":"object","required":["runs","spent_usd_micros","held_usd_micros"],
+        "properties":{"runs":{"type":"integer"},"spent_usd_micros":{"type":"integer"},"held_usd_micros":{"type":"integer"}}
+      },
+      "BudgetRow":{
+        "allOf":[{"$ref":"#/components/schemas/Totals"}],
+        "type":"object","required":["seconds","billed_minutes","held_minutes","unpriced_runs"],
+        "properties":{
+          "name":{"type":"string"},"seconds":{"type":"integer"},"billed_minutes":{"type":"number"},
+          "warm_pool_minutes":{"type":"number"},"warm_pool_held_minutes":{"type":"number"},"warm_pool_seconds":{"type":"integer"},
+          "held_minutes":{"type":"number"},"unpriced_runs":{"type":"integer"},
+          "monthly_limit_usd_micros":{"type":"integer"},"lifetime_limit_usd_micros":{"type":"integer"},
+          "lifetime_usage":{"$ref":"#/components/schemas/Totals"}
+        }
+      },
+      "Breakdown":{"type":"object","additionalProperties":{"$ref":"#/components/schemas/BudgetRow"}},
+      "Reservation":{
+        "type":"object","required":["run","target","provider","started_month","minutes","usd_micros","account","principal"],
+        "properties":{
+          "run":{"type":"string"},"target":{"type":"string"},"provider":{"type":"string"},
+          "warm_pool":{"type":"boolean"},"started_month":{"$ref":"#/components/schemas/Month"},"minutes":{"type":"number"},"usd_micros":{"type":["integer","null"]},
+          "account":{"$ref":"#/components/schemas/Account"},"principal":{"$ref":"#/components/schemas/Principal"}
+        }
+      },
+      "Allowance":{
+        "type":"object","description":"Monthly provider evidence in normalized minutes. Outside usage plus the greater of local and reported runs, then outstanding reservations, reduce availability.",
+        "required":["source","observed","refresh_failed","limit","ledger","reported_runs","outside","held","used","available"],
+        "properties":{
+          "source":{"type":"string"},"observed":{"type":["integer","null"]},"refresh_failed":{"type":"boolean"},
+          "limit":{"type":"number"},"ledger":{"type":"number"},"reported_runs":{"type":"number"},"outside":{"type":"number"},
+          "held":{"type":"number"},"used":{"type":"number"},"available":{"type":"number","minimum":0}
+        }
+      },
+      "TrafficCounts":{
+        "type":"object","additionalProperties":false,"required":["connections","launch_channels","sent_bytes","received_bytes"],
+        "properties":{
+          "connections":{"type":"integer","minimum":0,"description":"Pinned TLS connections opened this month by this client."},
+          "launch_channels":{"type":"integer","minimum":0,"description":"Confirmed launch channels. A launch can still fail before a command starts."},
+          "sent_bytes":{"type":"integer","minimum":0},"received_bytes":{"type":"integer","minimum":0}
+        }
+      },
+      "WorkerTraffic":{
+        "type":"object","required":["direct","relay"],
+        "description":"Observed encrypted traffic for a paired worker in a UTC month. Independent of cost and admission.",
+        "properties":{"direct":{"$ref":"#/components/schemas/TrafficCounts"},"relay":{"$ref":"#/components/schemas/TrafficCounts"}}
+      },
+      "ComputeHours":{"type":"object","additionalProperties":false,"required":["ocpu_hours","gb_hours"],"properties":{"ocpu_hours":{"type":"number","minimum":0},"gb_hours":{"type":"number","minimum":0}}},
+      "OracleCompute":{"type":"object","required":["local","reported","outside","usage","allowance","free_used","reserved","budget","gross","estimated_charge","held","remaining","currency","source","observed"],"properties":{"local":{"$ref":"#/components/schemas/ComputeHours"},"reported":{"$ref":"#/components/schemas/ComputeHours"},"outside":{"$ref":"#/components/schemas/ComputeHours"},"usage":{"$ref":"#/components/schemas/ComputeHours"},"allowance":{"$ref":"#/components/schemas/ComputeHours"},"free_used":{"$ref":"#/components/schemas/ComputeHours"},"reserved":{"$ref":"#/components/schemas/ComputeHours"},"budget":{"type":"number","minimum":0},"gross":{"type":"number","minimum":0},"estimated_charge":{"type":"number","minimum":0},"held":{"type":"number","minimum":0},"remaining":{"type":"number","minimum":0},"currency":{"type":"string"},"source":{"enum":["usage_api","list_price"]},"observed":{"type":["integer","null"]}}},
+      "Spending":{
+        "type":"object","required":["version","month","agents","members","teams","targets","providers","pending"],
+        "description":"Five groupings of the same local ledger. Agent keys are public keys. Other groups use configured names. Limits appear for the current month only. Oracle compute estimates are listed separately from USD totals.",
+        "properties":{
+          "version":{"const":1},"month":{"$ref":"#/components/schemas/Month"},
+          "agents":{"$ref":"#/components/schemas/Breakdown"},"members":{"$ref":"#/components/schemas/Breakdown"},
+          "teams":{"$ref":"#/components/schemas/Breakdown"},"targets":{"$ref":"#/components/schemas/Breakdown"},
+          "traffic":{"type":"object","description":"Local paired-worker totals by target name, including previous pins.","additionalProperties":{"$ref":"#/components/schemas/WorkerTraffic"}},
+          "oracle":{"type":"object","description":"Current UTC month compute estimates by first target name in each opted-in tenancy. Amounts use the configured currency.","additionalProperties":{"$ref":"#/components/schemas/OracleCompute"}},
+          "allowances":{"type":"object","additionalProperties":{"$ref":"#/components/schemas/Allowance"}},
+          "providers":{"$ref":"#/components/schemas/Breakdown"},"pending":{"type":"array","items":{"$ref":"#/components/schemas/Reservation"}}
+        }
+      },
+      "TargetCandidates":{"type":"object","additionalProperties":false,"properties":{"version":{"const":1},"candidates":{"type":"object","additionalProperties":{"type":"string"}}},"required":["version","candidates"]},
+      "MachineQuery":{"type":"object","additionalProperties":false,"required":["source"],"properties":{"source":{"enum":["tailnet","aliases"]},"check":{"type":"boolean","default":true},"include_shared":{"type":"boolean","default":false,"description":"Also offer devices shared in from another tailnet."},"select_tag":{"type":"string","pattern":"^tag:[A-Za-z0-9_-]{1,64}$","default":"tag:crosstown","description":"Machines with this ACL tag start selected."}}},
+      "Machines":{"type":"object","additionalProperties":false,"required":["version","source","select_tag","found","new","machines"],"properties":{"version":{"const":1},"source":{"enum":["tailnet","aliases"]},"select_tag":{"type":"string"},"found":{"type":"integer","minimum":0,"description":"Machines that can be added: online Linux and macOS peers, without this computer."},"new":{"type":"integer","minimum":0,"description":"Found machines that are not yet a target."},"machines":{"type":"array","items":{"$ref":"#/components/schemas/Machine"}}}},
+      "Machine":{"type":"object","additionalProperties":false,"required":["device","host","hostname","tags","tailscale_ssh","shared"],"properties":{"device":{"type":"string"},"host":{"type":"string","description":"MagicDNS name without the trailing dot, or the SSH alias."},"hostname":{"type":"string"},"os":{"type":"string","description":"linux, macos, or the OS the device reports when it is skipped. Absent for an SSH alias."},"online":{"type":"boolean","description":"Absent for an SSH alias."},"last_seen":{"type":"string","description":"RFC 3339, for an offline device."},"tags":{"type":"array","items":{"type":"string","pattern":"^tag:"}},"tailscale_ssh":{"type":"boolean","description":"The device runs Tailscale SSH and publishes its host keys."},"shared":{"type":"boolean"},"skip":{"enum":["offline","unsupported_os","shared"]},"configured":{"type":"string","description":"The existing target for this machine."},"check":{"$ref":"#/components/schemas/MachineCheck"},"suggested":{"type":"object","additionalProperties":false,"required":["name","tags","selected"],"properties":{"name":{"type":"string","maxLength":64},"slots":{"type":"integer","minimum":1,"maximum":8,"description":"min(cores / 4, memory / 8 GiB), from 1 to 8."},"tags":{"type":"array","items":{"type":"string"},"description":"The device's ACL tags without tag:."},"selected":{"type":"boolean"},"work_dir":{"type":"string"}}}}},
+      "MachineCheck":{"type":"object","additionalProperties":false,"required":["status"],"properties":{"status":{"enum":["reachable","unreachable","timed_out","auth_refused","host_key_unknown","host_key_changed","host_key_mismatch","unsupported"]},"platform":{"type":"string"},"cpus":{"type":"integer","minimum":1},"memory_bytes":{"type":"integer","minimum":1},"worker":{"enum":["available","missing","invalid"]}}},
+      "ConnectionDestinations":{"type":"object","required":["version","items","next"],"additionalProperties":false,"properties":{"version":{"const":1},"next":{"type":["integer","null"]},"items":{"type":"array","items":{"type":"object","required":["label","fields"],"additionalProperties":false,"properties":{"label":{"type":"string"},"instance":{"type":"string"},"worker":{"enum":["available","missing","invalid"]},"fields":{"type":"object","additionalProperties":{"type":"string"}}}}}}},
+      "ConnectionCheck":{"type":"object","additionalProperties":false,"required":["version","target","scope","passed","checked_at","hint"],"properties":{"version":{"const":1},"target":{"type":"string"},"scope":{"type":"string"},"passed":{"type":"boolean"},"checked_at":{"type":"integer"},"offer_available":{"type":"array","minItems":1,"items":{"type":["boolean","null"]},"description":"Capacity at check time in configured order. A null entry means a single offer had no capacity signal."},"issue":{"enum":[null,"worker_platform_mismatch","worker_unavailable","worker_unreachable","repository_unavailable","repository_public","project_mismatch","workflow_unavailable","workflow_inactive","workflow_path_mismatch","workflow_unreadable","workflow_changed"]},"hint":{"type":["string","null"]}}},
+      "ConnectionTest":{"type":"object","additionalProperties":false,"required":["revision","scope","origin","host","port","work_dir","fallbacks","inventory"],"properties":{"revision":{"type":"string","pattern":"^[0-9a-f]{64}$"},"scope":{"type":"string"},"origin":{"type":["string","null"]},"host":{"type":["string","null"]},"port":{"type":["integer","null"]},"work_dir":{"type":["string","null"]},"fallbacks":{"type":["array","null"],"items":{"type":"string"}},"inventory":{"type":"boolean"}}},
+      "ConnectionLibrary":{"type":"object","required":["version","services"],"properties":{"version":{"const":1},"services":{"type":"array","items":{"$ref":"#/components/schemas/ConnectionService"}}}},
+      "ConnectionService":{"type":"object","required":["id","title","category","kind","route","summary","note","fields"],"properties":{
+        "id":{"type":"string"},"title":{"type":"string"},"category":{"type":"string"},"kind":{"type":"string"},"route":{"type":"string"},"finder":{"const":"tailnet","description":"This card opens the machine finder for this source."},"summary":{"type":"string"},"note":{"type":"string"},"runner":{"type":"string"},"guidance":{"type":"string"},
+        "fields":{"type":"array","items":{"type":"object","required":["key","label"],"properties":{"key":{"type":"string"},"label":{"type":"string"},"placeholder":{"type":"string"},"choices":{"type":"array","items":{"type":"string"}},"default":{"type":["string","null"]},"member_only":{"type":"boolean"},"minimum":{"type":"integer"},"maximum":{"type":"integer"},"local_path":{"type":"boolean"},"format":{"const":"offers","description":"Comma-separated public key=value pairs. Use | between equivalent offers in capacity order."},"profiles":{"type":"array","items":{"$ref":"#/components/schemas/RunnerProfile"}},"optional":{"type":"boolean"},"when":{"type":"object","required":["key","value"],"properties":{"key":{"type":"string"},"value":{"type":"string"}}},"detected_by":{"const":"host"},"discover":{"type":"object","required":["label","source","methods","fills"],"properties":{"inspect":{"const":"platform"},"provider":{"type":"object","additionalProperties":false,"properties":{"label":{"type":"string"},"command":{"type":"string"}},"required":["label","command"]},"label":{"type":"string"},"source":{"type":"string"},"methods":{"type":"array","items":{"type":"string"}},"fills":{"type":"array","items":{"type":"string"}}}}}}}
+      }},
+      "ConnectionManagement":{"type":"object","properties":{"pool":{"type":"object","additionalProperties":false,"required":["provider","peers","target_fields","defaults"],"properties":{"provider":{"type":"string"},"peers":{"type":"array","items":{"type":"string"}},"target_fields":{"type":"array","items":{"type":"string"}},"defaults":{"type":"object","additionalProperties":{"type":"string"}}}},"setup":{"$ref":"#/components/schemas/ConnectionSetup"},"revision":{"type":"string","pattern":"^[0-9a-f]{64}$"}},"required":["setup","revision"],"additionalProperties":false},
+      "ConnectionAction":{"oneOf":[{"type":"object","properties":{"action":{"const":"reuse"},"name":{"type":"string","minLength":1,"maxLength":64},"fields":{"type":"object","additionalProperties":{"type":"string","maxLength":512}}},"required":["action","name"],"additionalProperties":false},{"type":"object","properties":{"action":{"const":"edit"},"fields":{"type":"object","minProperties":1,"additionalProperties":{"type":"string","maxLength":512}}},"required":["action","fields"],"additionalProperties":false},{"type":"object","properties":{"action":{"const":"disconnect"}},"required":["action"],"additionalProperties":false}]},
+      "ConnectionProposal":{"type":"object","properties":{"target":{"type":"string"},"change":{"$ref":"#/components/schemas/ConnectionAction"},"from":{"type":"string"},"expires":{"type":"integer"}},"required":["target","change","from","expires"],"additionalProperties":false},
+      "ConnectionUpdate":{"type":"object","properties":{"target":{"type":"string"},"revision":{"type":"string","pattern":"^[0-9a-f]{64}$"},"change":{"$ref":"#/components/schemas/ConnectionAction"}},"required":["target","revision","change"],"additionalProperties":false},
+      "AdapterLimits":{"type":"object","additionalProperties":false,"required":["max_job_minutes","minute_rate","minimum_minutes","maximum_reservation","included_minutes"],"properties":{
+        "max_job_minutes":{"type":"integer","minimum":2},"minute_rate":{"type":"number","exclusiveMinimum":0},"minimum_minutes":{"type":"integer","minimum":0},
+        "maximum_reservation":{"type":"number","description":"Maximum included minutes held for this job after applying the billing minimum and rate."},
+        "included_minutes":{"type":["number","null"]},
+        "machine":{"type":"object","additionalProperties":false,"required":["pinned_ssh","watchdog","lease_ttl","uptime_max","warm","warm_hours"],"properties":{
+          "pinned_ssh":{"type":"boolean"},"watchdog":{"type":"boolean"},"lease_ttl":{"type":["string","null"]},"uptime_max":{"type":["string","null"]},
+          "warm":{"type":"integer","minimum":0},"warm_hours":{"type":["string","null"]}
+        }}
+      }},
+      "ConnectionReview":{"type":"object","properties":{"shared_with":{"type":"array","items":{"type":"string"}},"version":{"const":1},"revision":{"type":"string","pattern":"^[0-9a-f]{64}$"},"target":{"type":"string"},"config":{"type":"string"},"written":{"type":"boolean"},"before":{"$ref":"#/components/schemas/ConnectionSetup"},"after":{"oneOf":[{"$ref":"#/components/schemas/ConnectionSetup"},{"type":"null"}]},"provider":{"type":["string","null"]},"retained_login":{"type":["string","null"]},"login":{"oneOf":[{"$ref":"#/components/schemas/ProviderLogin"},{"type":"null"}]},"agents":{"type":"array","items":{"type":"string"}},"receives_overflow":{"type":"boolean"},"adapter_limits":{"$ref":"#/components/schemas/AdapterLimits"},"runner":{"$ref":"#/components/schemas/RunnerChange"}},"required":["version","revision","target","config","written","before","after","provider","retained_login","login","agents"],"additionalProperties":false},
+      "RunnerProfile":{"type":"object","required":["label","description","os","tags"],"additionalProperties":false,"properties":{"label":{"type":"string"},"description":{"type":"string"},"os":{"type":"string"},"arch":{"type":"string"},"tags":{"type":"array","items":{"type":"string"}},"minute_rate":{"type":"number","exclusiveMinimum":0}}},
+      "GitHubReview":{"type":"object","required":["repo","branch","runner","client_id","installation_id","minute_rate"],"additionalProperties":false,"properties":{"repo":{"type":"string"},"branch":{"type":"string"},"runner":{"type":"string"},"guidance":{"type":"string"},"client_id":{"type":["string","null"]},"installation_id":{"type":["string","null"]},"minute_rate":{"type":"number","exclusiveMinimum":0}}},
+      "RunnerChange":{"type":"object","required":["previous_rate","minute_rate","tags"],"additionalProperties":false,"properties":{"previous_rate":{"type":"number","exclusiveMinimum":0},"minute_rate":{"type":"number","exclusiveMinimum":0},"tags":{"type":"array","items":{"type":"string"}}}},
+      "GitHubWorkflow":{"type":"object","required":["version","path","sha256","contents"],"additionalProperties":false,"properties":{"version":{"const":1},"path":{"const":".github/workflows/xt.yml"},"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},"contents":{"type":"string"}}},
+      "ProjectApp":{"type":"object","required":["version","target","slug"],"additionalProperties":false,"properties":{"version":{"const":1},"target":{"type":"string"},"slug":{"type":"string","pattern":"^[a-zA-Z0-9-]+$"}}},
+      "ConnectionSetup":{"type":"object","additionalProperties":false,"required":["service","name"],"properties":{"service":{"type":"string"},"name":{"type":"string","maxLength":64},"fields":{"type":"object","additionalProperties":{"type":"string","minLength":1,"maxLength":512}}}},
+      "ConnectionRequest":{"type":"object","required":["setup","from","expires"],"properties":{"setup":{"$ref":"#/components/schemas/ConnectionSetup"},"from":{"type":"string"},"expires":{"type":"integer"}}},
+      "BillingReview":{"type":"object","required":["pool","month","origin","account","revision","source"],"properties":{"pool":{"type":"string"},"month":{"type":"string"},"origin":{"type":["string","null"]},"account":{"type":"string","pattern":"^[0-9a-f]{12}$"},"revision":{"type":"string","pattern":"^[0-9a-f]{64}$"},"source":{"enum":["oracle","allowances"]}}},
+      "BillingReceipt":{"type":"object","required":["version","target","pool","month","current"],"properties":{"version":{"const":1},"target":{"type":"string"},"pool":{"type":"string"},"month":{"type":"string"},"current":{"type":"boolean"}}},
+      "TargetChange":{"type":"object","additionalProperties":false,"if":{"properties":{"target":{"properties":{"source":{"const":"catalog"}}}}},"then":{"maxProperties":1},"properties":{"target":{"oneOf":[{"type":"object","additionalProperties":false,"properties":{"source":{"const":"catalog"},"setup":{"$ref":"#/components/schemas/ConnectionSetup"}},"required":["source","setup"]},{"type":"object","additionalProperties":false,"properties":{"source":{"const":"local"},"name":{"type":"string"},"hours":{"type":"string","description":"Daily HH:MM-HH:MM UTC interval, excluding the endpoint."},"idle_for":{"type":"string","description":"Required idle duration, e.g. 10m."},"mains_only":{"type":"boolean"}},"required":["source","name"]},{"type":"object","additionalProperties":false,"properties":{"source":{"const":"ssh"},"name":{"type":"string"},"host":{"type":"string"},"work_dir":{"type":"string"}},"required":["source","name","host","work_dir"]},{"type":"object","additionalProperties":false,"properties":{"source":{"const":"direct"},"name":{"type":"string"},"host":{"type":"string","description":"Private IP:PORT, discover, discover://LOCAL_IPV4 or relay://IP:PORT. At most one LAN lookup across the address list. A relay must come last."},"work_dir":{"type":"string"},"fallbacks":{"type":"array","minItems":1,"maxItems":3,"uniqueItems":true,"items":{"type":"string"}},"worker_device":{"type":"string","pattern":"^[0-9a-f]{64}$"}},"required":["source","name","host","work_dir","worker_device"]},{"type":"object","additionalProperties":false,"properties":{"source":{"const":"aliases"},"names":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":256,"uniqueItems":true},"work_dir":{"type":"string"}},"required":["source","names","work_dir"]},{"type":"object","additionalProperties":false,"properties":{"source":{"const":"tailnet"},"names":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":256,"uniqueItems":true},"work_dir":{"type":"string"}},"required":["source","names","work_dir"]},{"type":"object","additionalProperties":false,"description":"Machines chosen from /v1/onboarding/machines. Each host must still be listed, eligible and not yet a target. Host keys come from that listing. Top-level slots and tags are not allowed.","properties":{"source":{"const":"machines"},"from":{"enum":["tailnet","aliases"]},"include_shared":{"type":"boolean"},"machines":{"type":"array","minItems":1,"maxItems":256,"items":{"type":"object","additionalProperties":false,"required":["host","name","platform","work_dir"],"properties":{"host":{"type":"string"},"name":{"type":"string","maxLength":64},"platform":{"type":"string","description":"A worker platform that matches the device OS, e.g. linux-arm64."},"work_dir":{"type":"string"},"slots":{"type":"integer","minimum":1,"maximum":65536},"tags":{"type":"array","items":{"type":"string"}}}}}},"required":["source","from","machines"]},{"type":"object","additionalProperties":false,"properties":{"source":{"const":"template"},"name":{"type":"string"},"target":{"type":"string"},"provider":{"type":"string"}},"required":["source","name","target"]}]},"slots":{"type":"integer","minimum":1,"maximum":65536},"tags":{"type":"array","items":{"type":"string"}},"auto":{"type":"boolean"}},"required":["target"]},
+      "ShimPath":{
+        "type":"object","additionalProperties":false,"required":["on_path","first","shadowed","missing_tool"],
+        "description":"Executable lookup for this process, independent of the on/off switch. Lists are empty if the shim directory is absent from PATH.",
+        "properties":{
+          "on_path":{"type":"boolean"},
+          "first":{"type":"array","items":{"type":"string"},"description":"Links first on PATH with a real tool behind them."},
+          "shadowed":{"type":"array","items":{"type":"string"},"description":"Earlier executable wins."},
+          "missing_tool":{"type":"array","items":{"type":"string"},"description":"Link selected but no underlying executable available."}
+        }
+      },
+      "ShimAction":{"enum":["install","enable","disable","capture_on","capture_off"]},
+      "ShimChange":{"type":"object","additionalProperties":false,"required":["action"],"properties":{"action":{"$ref":"#/components/schemas/ShimAction"}}},
+      "LoginQueueReview":{
+        "type":"object","required":["version","revision","target","program","config","state","file","definition","installed","pid","waiting","clients","reason","actions"],
+        "properties":{
+          "version":{"const":1},"revision":{"type":"string","pattern":"^[a-f0-9]{64}$"},
+          "target":{"type":["string","null"]},"program":{"type":"string"},"config":{"type":"string"},"state":{"type":"string"},"file":{"type":"string"},"definition":{"type":"string"},
+          "installed":{"type":"boolean"},"pid":{"type":["integer","null"]},"clients":{"type":"integer","minimum":0},"waiting":{"type":"integer","minimum":0},
+          "reason":{"enum":[null,"local_target","missing_worker","translocated","on_demand","foreground","busy"]},
+          "actions":{"type":"array","items":{"enum":["install","remove"]}}
+        }
+      },
+      "OverflowSelection":{
+        "type":"object","additionalProperties":false,"required":["targets"],
+        "properties":{"targets":{"type":"array","items":{"type":"string"},"uniqueItems":true},"after":{"type":"string","maxLength":32}},
+        "description":"The complete list. Empty disables movement. Supply after only with workers, for example 30s or 2m."
+      },
+      "OverflowSettings":{
+        "type":"object","additionalProperties":false,"required":["enabled","automatic","after","workers","outputs"],
+        "properties":{
+          "enabled":{"type":"boolean"},"automatic":{"type":"boolean"},"after":{"type":"string"},
+          "outputs":{"type":"object","additionalProperties":{"type":"array","items":{"type":"string"}}},
+          "workers":{"type":"array","items":{
+            "type":"object","additionalProperties":false,
+            "required":["name","kind","host","directory","committed","custom_setup","custom_transport","pass_env","tags","selected"],
+            "properties":{
+              "name":{"type":"string"},"kind":{"type":"string"},"host":{"type":["string","null"]},"directory":{"type":["string","null"]},
+              "committed":{"type":"boolean"},"custom_setup":{"type":"boolean"},"custom_transport":{"type":"boolean"},
+              "pass_env":{"type":"array","items":{"type":"string"}},"tags":{"type":"array","items":{"type":"string"}},"selected":{"type":"boolean"}
+            }
+          }}
+        }
+      },
+      "ShimReview":{
+        "type":"object","additionalProperties":false,
+        "required":["version","directory","config","target","tools","links","overflow","movement","routes","path","enabled","actions","shell","revision"],
+        "properties":{
+          "version":{"const":1},"directory":{"type":"string"},"config":{"type":"string"},
+          "target":{"type":["string","null"],"description":"Local target, or null when there is no unambiguous choice."},
+          "tools":{"type":"array","items":{"type":"string"},"uniqueItems":true,"description":"Desired commands, including configured extras."},
+          "links":{"type":"array","items":{"type":"string"},"uniqueItems":true,"description":"Existing links owned by this installation."},
+          "save_output":{"type":"boolean","description":"Capture tool output for eligible piped commands unless XT_NO_LOG is set."},
+          "overflow":{"$ref":"#/components/schemas/OverflowSettings"},
+          "movement":{"type":"array","items":{"type":"string"},"uniqueItems":true,"description":"Owned workers allowed by the movement policy. Each invocation still needs to qualify."},
+          "routes":{"type":"array","description":"Static worker matches before project and runtime checks","items":{
+            "type":"object","additionalProperties":false,"required":["class","needs","targets","refused"],
+            "properties":{
+              "class":{"enum":["build","check","test","browser"]},
+              "needs":{"type":"array","items":{"type":"string"}},
+              "targets":{"type":"array","items":{"type":"string"},"uniqueItems":true},
+              "refused":{"type":"array","items":{"type":"string"}}
+            }
+          }},
+          "path":{"$ref":"#/components/schemas/ShimPath"},
+          "enabled":{"type":["boolean","null"],"description":"Null until the switch exists."},
+          "actions":{"type":"array","items":{"$ref":"#/components/schemas/ShimAction"},"uniqueItems":true},
+          "service_preview":{"type":["string","null"],"description":"Optional Bash or Zsh command to print the login service definition. Does not register a service."},
+          "shell":{"type":["string","null"],"description":"Bash or Zsh exports for this config and state when enabled with a local target."},
+          "revision":{"type":"string","pattern":"^[0-9a-f]{64}$"}
+        }
+      },
+      "ProviderSecrets":{"type":"object","additionalProperties":false,"required":["allowed","defaults"],"properties":{
+        "allowed":{"type":"array","maxItems":32,"uniqueItems":true,"items":{"type":"string"}},
+        "defaults":{"type":"array","maxItems":32,"items":{"type":"string"}}
+      }},
+      "VmImage":{"type":"object","additionalProperties":false,"required":["engine","id","cpus","memory_mib","disk_bytes"],"properties":{"engine":{"type":"string"},"id":{"type":"string","pattern":"^sha256:[0-9a-f]{64}$"},"cpus":{"type":"integer","minimum":1},"memory_mib":{"type":"integer","minimum":128},"disk_bytes":{"type":"integer","minimum":512,"multipleOf":512}}},
+      "TargetReview":{"type":"object","additionalProperties":false,"properties":{"version":{"const":1},"config":{"type":"string"},"revision":{"type":"string","pattern":"^[0-9a-f]{64}$"},"written":{"type":"boolean"},"new_provider":{"type":["string","null"]},"targets":{"type":"array","items":{"type":"object","additionalProperties":false,"properties":{"name":{"type":"string"},"kind":{"type":"string"},"provider":{"type":"string"},"host":{"type":["string","null"]},"work_dir":{"type":["string","null"]},"fallbacks":{"type":"array","minItems":1,"maxItems":3,"uniqueItems":true,"items":{"type":"string"}},"worker_device":{"type":"string","pattern":"^[0-9a-f]{64}$"},"host_keys":{"type":"array","items":{"type":"string","pattern":"^SHA256:"},"description":"Fingerprints of the SSH host keys the tailnet published. Only these keys are accepted."},"hours":{"type":"string"},"idle_for":{"type":"string"},"on_battery":{"type":"boolean"},"toolchains":{"const":true},"login":{"$ref":"#/components/schemas/ProviderLogin"},"warm":{"type":"integer","minimum":1},"warm_hours":{"type":["string","null"]},"image_manifest":{"type":"string","pattern":"^sha256:[0-9a-f]{64}$"},"worker_vm_image":{"type":"string","pattern":"^sha256:[0-9a-f]{64}$"},"vm_image":{"$ref":"#/components/schemas/VmImage"},"container_image":{"type":"string","pattern":"^sha256:[0-9a-f]{64}$"},"provider_secrets":{"$ref":"#/components/schemas/ProviderSecrets"},"minimum_runtime":{"enum":["host","container","vm"]},"egress":{"type":"array","items":{"type":"string"},"uniqueItems":true,"maxItems":64},"included_only":{"const":true},"adapter_limits":{"$ref":"#/components/schemas/AdapterLimits"},"offers":{"type":"array","items":{"type":"string"},"minItems":1,"uniqueItems":true,"description":"Primary and fallback offers in capacity order."},"tags":{"type":"array","items":{"type":"string"}},"slots":{"type":"integer","minimum":1,"maximum":65536},"auto":{"type":"boolean"},"receives_overflow":{"const":true},"github":{"$ref":"#/components/schemas/GitHubReview"}},"required":["name","kind","provider","host","work_dir","tags","slots","auto"]}}},"required":["version","config","revision","written","new_provider","targets"]},
+      "PeerReport":{
+        "type":"object","additionalProperties":false,"required":["version","device","revision","capacity"],
+        "properties":{
+          "version":{"const":1},"device":{"$ref":"#/components/schemas/PublicDeviceKey"},"revision":{"type":"string","pattern":"^[1-9][0-9]*$"},
+          "capacity":{"oneOf":[{"type":"null"},{"$ref":"#/components/schemas/PeerCapacity"}]}
+        }
+      },
+      "PeerCapacity":{
+        "type":"object","additionalProperties":false,
+        "required":["target","tags","slots","free","held","sampled_at","os","arch","cpus","free_memory_bytes","free_disk_bytes"],
+        "properties":{
+          "target":{"type":"string","pattern":"^[a-zA-Z0-9_.-]+$"},
+          "tags":{"type":"array","items":{"type":"string"}},
+          "slots":{"type":"integer","minimum":1},"free":{"type":"integer","minimum":0},
+          "held":{"type":"boolean"},"sampled_at":{"type":"integer","minimum":0},
+          "os":{"type":"string"},"arch":{"type":"string"},"cpus":{"type":"integer","minimum":1},
+          "free_memory_bytes":{"type":["integer","null"],"minimum":0},"free_disk_bytes":{"type":"integer","minimum":0}
+        }
+      },
+      "PairRequest":{"oneOf":[
+        {"type":"object","additionalProperties":false,"required":["action","address","device","admin","revision"],"properties":{
+          "action":{"const":"check"},"address":{"type":"string","description":"Private peer IP with nonzero port"},
+          "device":{"$ref":"#/components/schemas/PublicDeviceKey"},"admin":{"$ref":"#/components/schemas/PublicDeviceKey"},
+          "revision":{"type":"string","pattern":"^[1-9][0-9]*$"},"target":{"type":["string","null"],"pattern":"^[a-zA-Z0-9_.-]+$"}
+        }},
+        {"type":"object","additionalProperties":false,"required":["action","confirm"],"properties":{"action":{"const":"init"},"confirm":{"const":true}}},
+        {"type":"object","additionalProperties":false,"required":["action","address"],"properties":{"action":{"const":"listen"},"address":{"type":"string","description":"Loopback or private IP and port, including port zero for dynamic allocation"}}},
+        {"type":"object","additionalProperties":false,"required":["action","address","admin","code"],"properties":{"action":{"const":"approve"},"address":{"type":"string","description":"Private or loopback IP with nonzero port"},"admin":{"$ref":"#/components/schemas/PublicDeviceKey"},"code":{"type":"string","writeOnly":true,"description":"Ten hexadecimal digits. Spaces and hyphens are ignored."}}}
+      ]},
+      "PairReceipt":{"type":"object","additionalProperties":false,"required":["state","admin","device"],"properties":{
+        "state":{"enum":["created","paired","approved"]},"admin":{"$ref":"#/components/schemas/PublicDeviceKey"},"device":{"$ref":"#/components/schemas/PublicDeviceKey"}
+      }},
+      "PairInvitation":{"type":"object","additionalProperties":false,"required":["address","code","device","expires_in"],"properties":{
+        "address":{"type":"string"},"code":{"type":"string","pattern":"^[0-9a-f]{5}-[0-9a-f]{5}$"},"device":{"$ref":"#/components/schemas/PublicDeviceKey"},"expires_in":{"const":120}
+      }},
+      "Roster":{
+        "description":"Membership of the device serving the console, verified against the local admin pin. No connectivity or private key check. Invalid means verification failed. Demo keys are illustrative.",
+        "oneOf":[
+          {"type":"object","required":["status"],"additionalProperties":false,"properties":{"status":{"enum":["local","invalid"]}}},
+          {"type":"object","required":["status","revision","admin","device","devices"],"additionalProperties":false,"properties":{
+            "status":{"enum":["trusted","revoked"]},"revision":{"type":"string","pattern":"^[1-9][0-9]*$"},
+            "admin":{"$ref":"#/components/schemas/PublicDeviceKey"},"device":{"$ref":"#/components/schemas/PublicDeviceKey"},
+            "devices":{"type":"array","maxItems":1024,"uniqueItems":true,"items":{"$ref":"#/components/schemas/PublicDeviceKey"}}
+          }}
+        ]
+      },
+      "PublicDeviceKey":{"type":"string","pattern":"^[0-9a-f]{64}$"},
+      "Snapshot":{
+        "type":"object","required":["version","at","demo","roster","approvals","controls","submit","onboard","pairing","month","runs","targets","usage"],
+        "properties":{
+          "version":{"const":1},"at":{"type":"integer","description":"Unix seconds"},"demo":{"type":"boolean"},"roster":{"$ref":"#/components/schemas/Roster"},
+          "month":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}$"},
+          "connections":{"type":"boolean"},"manage_requests":{"type":"array","items":{"$ref":"#/components/schemas/ConnectionProposal"}},"check_requests":{"type":"array","items":{"type":"object","properties":{"target":{"type":"string"},"from":{"type":"string"},"expires":{"type":"integer"}},"required":["target","from","expires"]}},
+          "billing":{"type":"boolean"},"connection_requests":{"type":"array","items":{"$ref":"#/components/schemas/ConnectionRequest"}},
+          "approvals":{"type":"boolean"},"controls":{"type":"boolean"},"probes":{"type":"boolean"},"login_queue":{"type":"boolean"},"submit":{"type":"boolean"},"onboard":{"type":"boolean"},"pairing":{"type":"boolean"},"submit_cwd":{"type":"string"},"spending":{"$ref":"#/components/schemas/Spending"},
+          "leases":{"type":"array","items":{"$ref":"#/components/schemas/Lease"}},
+          "runs":{"type":"array","items":{"$ref":"#/components/schemas/Run"}},
+          "targets":{"type":"array","items":{"$ref":"#/components/schemas/Target"}},
+          "usage":{"type":"array","items":{"$ref":"#/components/schemas/Usage"}},
+          "expiry":{"$ref":"#/components/schemas/Expiry"},
+          "tailnet":{"type":"object","additionalProperties":false,"required":["found","new"],"description":"Present when Tailscale is running and logged in. Read from tailscale status at most every five minutes, without SSH.","properties":{"found":{"type":"integer","minimum":0},"new":{"type":"integer","minimum":0}}}
+        }
+      },
+      "Expiry":{
+        "type":"object","required":["idle_seconds","idle_deadline","deadline"],
+        "description":"Present only when this console ends by itself. The console exits at the earlier deadline. Each authenticated POST moves idle_deadline.",
+        "properties":{
+          "idle_seconds":{"type":["integer","null"],"minimum":1,"description":"Time without use before the console ends"},
+          "idle_deadline":{"type":["integer","null"],"description":"Unix seconds. When the console ends unless used again"},
+          "deadline":{"type":["integer","null"],"description":"Unix seconds. When the console ends even while in use"}
+        }
+      },
+      "Problem":{
+        "type":"object","required":["version","kind"],
+        "properties":{
+          "version":{"const":1},
+          "kind":{"enum":["config","state"],"description":"config: the configuration file cannot be read, parsed or validated. state: a snapshot failed for another reason."},
+          "file":{"type":"string","description":"Name of the configuration file, without its directory"},
+          "message":{"type":"string","maxLength":600,"description":"Line, column and reason for a config problem. Never contains the file's text. Paths under the home directory start with ~."}
+        }
+      },
+      "Lease":{
+        "type":"object","required":["id","target","slot","workspace","session","state","run","deadline"],
+        "properties":{
+          "id":{"type":"string"},"target":{"type":"string"},"slot":{"type":"integer"},
+          "workspace":{"type":"string"},"no_source":{"type":"boolean"},"session":{"type":["string","null"]},"run":{"type":["string","null"]},
+          "principal":{"type":["object","null"],"required":["name","key","issuer"],
+            "properties":{"name":{"type":"string"},"key":{"type":"string"},"issuer":{"type":"string"}}},
+          "holder":{"enum":["foreground","watch",null],"description":"A foreground client renews this lease. A watch lease accepts commands only from its watcher. Null or absent for ordinary leases and sessions."},
+          "invited":{"type":"integer","minimum":0,"maximum":32,"description":"Device invitations at launch. Current access also requires live worker authorisation."},
+          "ports":{"type":"array","items":{"type":"object","required":["local","remote"],"properties":{"local":{"type":"integer","minimum":1,"maximum":65535},"remote":{"type":"integer","minimum":1,"maximum":65535}}}},
+          "state":{"enum":["acquiring","ready","busy","releasing","unresolved"]},
+          "deadline":{"type":"integer","description":"Unix seconds. The earlier of idle and hard expiry while ready, otherwise hard expiry. Unresolved work can retain capacity beyond this time."}
+        }
+      },
+      "Run":{
+        "type":"object","required":["id","workspace","command","class","agent","state","target","slot","exit","created","started","ended","orphaned","summary","pressure","joined_to"],
+        "properties":{
+          "files":{"type":["object","null"],"required":["count","bytes"],"properties":{"count":{"type":"integer","minimum":1},"bytes":{"type":"integer","minimum":0}}},
+          "review":{"$ref":"#/components/schemas/Review"},"account":{"$ref":"#/components/schemas/Account"},
+          "shard":{"type":["object","null"],"required":["group","index","total"],"properties":{"group":{"type":"string"},"index":{"type":"integer","minimum":0,"description":"Zero for the group itself"},"total":{"type":"integer","minimum":2,"maximum":64}}},
+          "lease":{"type":["string","null"]},"id":{"type":"string"},"workspace":{"type":"string"},"no_source":{"type":"boolean"},"command":{"type":"string"},
+          "class":{"enum":["pass","check","test","browser","build"]},"agent":{"type":"boolean"},
+          "principal":{"type":["object","null"],"required":["name","key","issuer"],
+            "properties":{"name":{"type":"string"},"key":{"type":"string"},"issuer":{"type":"string"}}},
+          "state":{"enum":["queued","running","done","cancelled","timeout","failed","replaced","refused","unavailable","preempted"]},
+          "target":{"type":["string","null"]},"slot":{"type":["integer","null"]},"exit":{"type":["integer","null"]},
+          "created":{"type":"integer"},"started":{"type":["integer","null"]},"ended":{"type":["integer","null"]},
+          "retry_of":{"type":["string","null"],"description":"ID of the original preempted run."},
+          "retry_preempted":{"type":"boolean","description":"Caller authorised one retry after confirmed VM handback."},
+          "shim_capture":{"enum":[null,"off","opted_out","incompatible_streams","requested"],"description":"Capture policy when the intercepted command entered the queue. Requested does not guarantee saved bytes. For a joined caller consult the original."},
+          "failed":{"type":"boolean","description":"Nonzero command exit, failure, timeout, refusal or unavailable worker. Interruptions and active runs do not count."},
+          "orphaned":{"type":"boolean"},"summary":{"type":["string","null"]},"joined_to":{"type":["string","null"]},
+          "pressure":{"type":["object","null"],"properties":{"paused":{"type":"boolean"},"reason":{"type":"string"},"at":{"type":"integer"}}}
+        }
+      },
+      "Inventory":{
+        "type":"object","required":["sampled_at","os_version","tools","xcode_versions","simulator_runtimes","gpus"],
+        "properties":{
+          "sampled_at":{"type":"integer","description":"Unix seconds on the machine being probed"},
+          "os_version":{"type":["string","null"]},
+          "unverified":{"type":"array","items":{"type":"string"},"description":"Executables found whose version could not be confirmed"},
+          "available":{"type":"array","maxItems":128,"items":{"type":"object","additionalProperties":false,"required":["tool","version","sha256","policy"],"properties":{"tool":{"type":"string"},"version":{"type":"string"},"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},"policy":{"type":"string","pattern":"^[0-9a-f]{64}$"}}}},
+          "requested":{"type":"array","items":{"type":"string"},"description":"Only these tools were checked. Omitted for a full inventory."},
+          "tools":{"type":"object","additionalProperties":{"type":"string"},"description":"Detected native tool versions before setup, including approved custom probes on managed hosts"},
+          "xcode_versions":{"type":"array","items":{"type":"string"}},
+          "simulator_runtimes":{"type":"array","items":{"type":"string"}},
+          "gpus":{"type":"array","items":{
+            "type":"object","required":["model","driver","driver_version"],
+            "properties":{"model":{"type":"string"},"driver":{"type":["string","null"]},"driver_version":{"type":["string","null"]}}
+          }}
+        }
+      },
+      "ObservedSoftware":{
+        "type":["object","null"],"required":["received","inventory"],
+        "description":"Last successful software probe for this destination. Display history may be older than the fresh sample used for placement.",
+        "properties":{"received":{"type":"integer","description":"Unix seconds on the client"},"inventory":{"$ref":"#/components/schemas/Inventory"}}
+      },
+      "LoginStart":{"type":"object","properties":{"version":{"const":1},"target":{"type":"string"},"url":{"type":"string"},"attempt":{"type":"string","pattern":"^[0-9a-f]{64}$"}},"required":["version","target","url","attempt"],"additionalProperties":false},
+      "LoginCheck":{"type":"object","properties":{"version":{"const":1},"target":{"type":"string"},"status":{"enum":["stored","expired","unavailable"]},"expires_at":{"type":["integer","null"]}},"required":["version","target","status","expires_at"],"additionalProperties":false},
+      "LoginCancellation":{"type":"object","properties":{"version":{"const":1},"target":{"type":"string"},"status":{"const":"cancelled"}},"required":["version","target","status"],"additionalProperties":false},
+      "ProviderLogin":{"type":"object","properties":{"last_check":{"type":"object","required":["checked_at","expires_at","status"],"additionalProperties":false,"properties":{"status":{"enum":["stored","expired","unavailable"]},"checked_at":{"type":"integer"},"expires_at":{"type":["integer","null"]}}},"provider":{"type":"string"},"method":{"enum":["oauth","stdin"]},"storage":{"enum":["helper","keychain"]},"revision":{"type":"string","pattern":"^[0-9a-f]{64}$"},"authorize_url":{"type":"string"},"token_url":{"type":"string"},"scopes":{"type":"array","items":{"type":"string"}},"attempt":{"type":"object","properties":{"id":{"type":"string","pattern":"^[0-9a-f]{64}$"},"stage":{"enum":["waiting","saving","failed","stored","cancelled"]},"expires_at":{"type":["integer","null"]}},"required":["id","stage","expires_at"],"additionalProperties":false}},"required":["provider","method","storage"],"additionalProperties":false},
+      "ProbeReceipt":{"type":"object","additionalProperties":false,"properties":{"version":{"const":1},"target":{"type":"string"},"sampled_at":{"type":"integer"},"roster_revision":{"type":["string","null"],"pattern":"^[1-9][0-9]*$"}},"required":["version","target","sampled_at","roster_revision"]},
+      "Target":{
+        "type":"object","required":["name","kind","slots","free_slots","arch","os","hold","capabilities","reading"],
+        "properties":{
+          "name":{"type":"string"},"kind":{"type":"string"},"slots":{"type":"integer"},
+          "overflow":{"type":"object","required":["selected","classes"],"additionalProperties":false,"properties":{"selected":{"type":"boolean"},"classes":{"type":"array","items":{"enum":["build","test","check","browser"]}}}},
+          "app_review":{"type":"string","pattern":"^[0-9a-f]{64}$"},"management":{"$ref":"#/components/schemas/ConnectionManagement"},"last_check":{"$ref":"#/components/schemas/ConnectionCheck"},"connection_test":{"$ref":"#/components/schemas/ConnectionTest"},
+          "catalog":{"type":"string"},"billing_review":{"$ref":"#/components/schemas/BillingReview"},
+          "free_slots":{"type":"array","items":{"type":"integer"},"description":"Owned workers require a capacity sample at most 30 seconds old. An empty list with no reading means availability is unknown."},"arch":{"type":["string","null"]},"os":{"type":["string","null"]},
+          "probe":{"type":"object","description":"Only in a check-enabled session for an eligible target. The review binds the session, config, target name and local signed roster for signed workers.","additionalProperties":false,"properties":{"revision":{"type":"string","pattern":"^[0-9a-f]{64}$"},"fallbacks":{"type":"array","minItems":1,"maxItems":3,"uniqueItems":true,"items":{"type":"string"}},"host":{"type":["string","null"]},"port":{"type":["integer","null"]},"work_dir":{"type":["string","null"]}},"required":["revision","host","port","work_dir"]},
+          "auto":{"type":"boolean","description":"Eligible for automatic target selection"},
+          "hold_revision":{"type":"string","pattern":"^[0-9a-f]{64}$"},
+          "hold":{"type":["string","null"]},
+          "worker_device":{"type":"string","pattern":"^[0-9a-f]{64}$","description":"Configured worker public key, included only on a trusted member console. Compare with the local roster. No remote verification is implied."},
+          "image_manifest":{"type":["string","null"],"pattern":"^sha256:[0-9a-f]{64}$","description":"Pinned digest approved for on-demand image retrieval."},
+          "login":{"oneOf":[{"type":"null"},{"$ref":"#/components/schemas/ProviderLogin"}]},
+          "warm_pool":{"type":["object","null"],"properties":{
+            "configured":{"type":"integer","minimum":1},"hours_utc":{"type":["string","null"]},"active":{"type":"integer","minimum":0},
+            "ready":{"type":"array","items":{"type":"object","properties":{"slot":{"type":"integer"},"until":{"type":"integer"},"bound":{"type":"boolean"}},"required":["slot","until","bound"]}}
+          },"required":["configured","hours_utc","active","ready"]},
+          "worker_vm_image":{"type":"string","pattern":"^sha256:[0-9a-f]{64}$"},"vm_image":{"$ref":"#/components/schemas/VmImage"},"container_image":{"type":["string","null"],"pattern":"^sha256:[0-9a-f]{64}$","description":"Image ID pinned to a local or worker container target."},
+          "provider_secrets":{"oneOf":[{"type":"null"},{"$ref":"#/components/schemas/ProviderSecrets"}]},
+          "minimum_runtime":{"enum":[null,"host","container","vm"],"description":"Optional isolation minimum enforced when validating this target."},
+          "egress":{"type":["array","null"],"items":{"type":"string"},"uniqueItems":true,"maxItems":64,"description":"Exact outbound host list. Empty denies outbound traffic. Null when unset or hidden for a scoped agent."},
+          "included_only":{"type":"boolean","description":"Work cannot exceed the configured included allowance"},
+          "provider":{"type":"string","description":"Provider label source, defaulting to the connector kind"},
+          "project_repository":{"type":["string","null"],"description":"Project restriction for a repository-bound target, omitted or null for scoped agents. No credentials are included."},
+          "provider_tags":{"type":"array","description":"Shared provider labels included in tags","items":{"type":"string"}},
+          "target_tags":{"type":"array","description":"Labels set on this target, including the legacy browser switch. A shared label may also appear here.","items":{"type":"string"}},
+          "tags":{"type":"array","description":"Configured labels and target metadata","items":{"type":"string"}},
+          "wake":{"type":["object","null"],"description":"Optional Wake-on-LAN policy for an owned worker. Addresses stay with the sender.","required":["relay","wait_seconds"],"properties":{"relay":{"type":"boolean"},"wait_seconds":{"type":"integer","minimum":1,"maximum":600}}},
+          "probe_failure":{
+            "type":"object","required":["reason","received"],"additionalProperties":false,
+            "description":"Last failed check of this owned worker. The free slot list stays empty until a successful check. This display status does not prevent scheduling a fresh check.",
+            "properties":{
+              "reason":{"enum":["helper_unavailable","unreachable","check_failed"]},
+              "received":{"type":"integer","minimum":0,"description":"UTC Unix time in seconds on the client."}
+            }
+          },
+          "owner_wait":{"type":["string","null"],"description":"Local or worker policy preventing new work at the last reading."},
+          "minimum_minutes":{"type":"integer","minimum":0,"description":"Minimum elapsed minutes per started provider job before rate multiplication."},
+          "startup":{"type":["object","null"],"description":"Expected connector startup delay, including observed wake time and excluding time waiting for a slot.","required":["seconds","source","samples","last_measured"],"properties":{"seconds":{"type":"integer","minimum":0},"source":{"enum":["configured","in place","local run history"]},"samples":{"type":"integer","minimum":0,"maximum":5},"last_measured":{"type":["integer","null"]}}},
+          "traffic":{"allOf":[{"$ref":"#/components/schemas/WorkerTraffic"},{"type":"object","required":["month"],"properties":{"month":{"$ref":"#/components/schemas/Month"}}}],"description":"Local observations for the current target name and device pin. Member view only."},
+          "observed_tags":{"type":"array","description":"Labels derived from the last inventory. See software.received for its age.","items":{"type":"string"}},
+          "capabilities":{"type":"object","required":["features"],"properties":{
+            "delivery":{"enum":["in_place","sandbox","worker","job"]},
+            "runtime":{"type":"string"},"trust":{"type":"string"},
+            "features":{"type":"array","items":{"type":"string"}}
+          }},
+          "software":{"$ref":"#/components/schemas/ObservedSoftware"},
+          "reading":{"type":["object","null"],"properties":{"image_cached":{"type":"boolean"},"vm_image":{"$ref":"#/components/schemas/VmImage"},"worker_queue":{"type":"object","required":["waiting","offered"],"properties":{"minimum_runtime":{"enum":["host","container","vm"],"default":"host","description":"Minimum isolation required by the worker owner at the last probe"},"yield_seconds":{"type":"integer","minimum":1,"description":"Lent VM handback grace period after the owner returns."},"owner_wait":{"type":"string"},"draining":{"type":"boolean","default":false,"description":"Refusing new worker tickets while registered work finishes"},"roster_revision":{"type":"string","pattern":"^[1-9][0-9]*$","description":"Worker roster revision at this probe, when signing is enabled"},"waiting":{"type":"integer","minimum":0},"offered":{"type":"array","items":{"type":"integer","minimum":1},"uniqueItems":true}}},"software":{"$ref":"#/components/schemas/Inventory"},"sampled_at":{"type":"integer"},"cpus":{"type":"integer"},"free_memory_bytes":{"type":["integer","null"]},"total_memory_bytes":{"type":["integer","null"]}}}
+        }
+      },
+      "Usage":{
+        "type":"object","required":["target","provider","runs","seconds","unit","billed"],
+        "properties":{
+          "target":{"type":"string"},"provider":{"type":"string"},"runs":{"type":"integer"},"seconds":{"type":"integer"},
+          "unit":{"enum":["own","minutes","cost"]},"billed":{"type":"number","description":"Zero on owned machines, provider minutes for CI, or list cost in the target budget currency"}
+        }
+      },
+      "Detail":{
+        "type":"object","required":["version","run","placement","usage","log","truncated"],
+        "properties":{
+          "version":{"const":1},"run":{"$ref":"#/components/schemas/Run"},
+          "placement":{
+            "type":["object","null"],
+            "description":"Latest routing comparison. A proposed target has no slot reservation. Use run.review for the actionable quote. Approval causes another placement check.",
+            "properties":{
+              "approval":{"$ref":"#/components/schemas/Review/properties/request"},
+              "approval_revision":{"type":"string","pattern":"^[0-9a-f]{64}$"},
+              "approval_state":{"enum":["pending","approved","denied","cancelled"]},
+              "proposal":{"type":"object","required":["target","decided_by","included_minutes_left"],"properties":{
+                "target":{"type":"string"},"decided_by":{"type":["string","null"]},
+                "included_minutes_left":{"type":["number","null"],"minimum":0}
+              }},
+              "decision":{"type":"object","properties":{"target":{"type":["string","null"]}}},
+              "candidates":{"type":"object","additionalProperties":{"type":"object","properties":{
+                "reason":{"type":["string","null"]},"warm":{"type":"boolean"},"free_slots":{"type":"integer","minimum":0}
+              }}}
+            }
+          },
+          "usage":{"type":["object","null"]},
+          "log":{"type":["string","null"],"description":"Last 65536 bytes decoded as UTF-8 with replacement. Null when there is no recorded output."},
+          "results":{"type":["object","null"],"required":["version","run","command_exit","summary","errors","artifacts"],"properties":{
+            "version":{"const":1},"run":{"type":"string"},"command_exit":{"type":"integer"},
+            "summary":{"type":["object","null"],"required":["tests","failures","errors","skipped","failed"]},
+            "artifacts":{"type":"array","items":{"type":"object","required":["name","path","bytes","sha256"]}},
+            "object":{"type":"object","description":"Optional location of the ZIP for all named artifacts. The URL contains no authorization.","additionalProperties":false,
+              "required":["store","location","bytes","sha256"],"properties":{
+                "store":{"type":"string"},"location":{"type":"string","format":"uri"},
+                "bytes":{"type":"integer","minimum":0},"sha256":{"type":"string","pattern":"^[a-fA-F0-9]{64}$"}
+              }},
+            "errors":{"type":"array","items":{"type":"string"}},
+            "shards":{"type":"array","items":{"type":"object","required":["index","run","exit"]}},
+            "omitted":{"type":"integer","minimum":0}
+          }},
+          "signature":{"type":["object","null"],"required":["mode"],"properties":{"mode":{"enum":["device","temporary","invalid"]},"signer":{"type":"string"}}},
+          "truncated":{"type":"boolean"}
+        }
+      }
+    }
+  }
+}

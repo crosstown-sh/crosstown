@@ -1,0 +1,11 @@
+# Use the size and SHA-256 of your trusted, bootable raw disk after setup.
+[vm]
+engine = "qemu-kvm"
+client = "/usr/bin/qemu-system-x86_64"
+
+[[vm.images]]
+id = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+disk = "/srv/crosstown/linux.raw"
+disk_bytes = 8589934592
+cpus = 2
+memory_mib = 2048

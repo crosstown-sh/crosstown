@@ -1,0 +1,4 @@
+/target
+/tray/target
+/tray/__pycache__/
+.DS_Store

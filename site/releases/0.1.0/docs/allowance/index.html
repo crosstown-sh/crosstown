@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Provider usage · Crosstown Docs</title><meta name="description" content="Crosstown documentation for provider usage.">
+  <meta name="theme-color" content="#101110"><link rel="icon" type="image/svg+xml" href="/assets/signal.svg">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/inter.woff2">
+  <link rel="stylesheet" href="/assets/style.css"><script type="module" src="/assets/docs.js"></script>
+  </head><body class="manual"><a href="#main" class="skip">Skip to content</a>
+  <header class="wrap"><a class="brand" href="/"><span><img src="/assets/signal.svg" alt=""></span>crosstown</a><nav aria-label="Main"><a href="/#queue">How it works</a><a href="/docs/">Docs</a><a href="/#cloud">Cloud</a></nav>
+    <a class="outline" href="/#queue">Try the queue <span>↗</span></a></header>
+  <main id="main"><div class="wrap columns"><aside><label class="search"><span>⌕</span><input type="search" aria-label="Search documentation" placeholder="Search docs"><kbd>/</kbd></label>
+  <nav aria-label="Guide topics"><b>Getting started</b><a href="/docs/" >Quickstart</a><a href="/docs/sharing/" >Share a machine</a><a href="/docs/shims/" >Use shell shims</a><b>Routing</b><a href="/docs/targets/" >Connect a worker</a><a href="/docs/tags/" >Match capabilities</a><a href="/docs/software/" >Check installed tools</a><a href="/docs/toolchains/" >Tools on demand</a><a href="/docs/sessions/" >Hold a slot</a><b>Debugging</b><a href="/docs/logs/" >Search run logs</a><a href="/docs/monitor/" >Watch output</a><a href="/docs/results/" >Test results</a><b>Agents</b><a href="/docs/agents/" >Agent access</a><a href="/docs/mcp/" >Connect MCP</a><a href="/docs/rules/" >Agent guide</a><b>Usage</b><a href="/docs/allowance/" aria-current="page">Provider usage</a><b>Hosted</b><a href="/docs/cloud/" >Crosstown Cloud</a></nav><div id="matches" hidden></div></aside>
+  <article class="guide"><div class="eyebrow">Docs <span>/</span> Provider usage</div><h1 id="reconciling-a-provider-allowance">Reconciling a provider allowance</h1><p>If an account runs work outside Crosstown, <code>xt</code> can use the provider&#39;s bill when deciding whether a job fits. GitHub Actions supports this reading with a billing-enabled token. The project App credential lacks account billing access. Use the local ledger and an allowance that accounts for other users on App targets. Setting <code>billing</code> alone keeps the bill in <code>xt usage</code> for comparison. Enable <code>reconcile_usage</code> on the shared provider to use that reading for new jobs.</p>
+<div class="sample"><div><span>toml</span><button class="copy">Copy</button></div><pre><code>[providers.team]
+billing = &quot;org:example&quot;
+reconcile_usage = true
+
+[targets.small]
+kind = &quot;github&quot;
+provider = &quot;team&quot;
+repo = &quot;example/private-runs&quot;
+runs_on = &quot;ubuntu-latest&quot;
+included_minutes = 2000
+minute_rate = 1
+price_per_minute = &quot;0.006usd&quot;</code></pre></div><p>These numbers illustrate a $12 pool expressed in units worth $0.006 each. Use your plan&#39;s actual allowance and rates. A runner costing twice the base price has <code>minute_rate = 2</code> and the same <code>price_per_minute</code>. Put all of the account&#39;s runners in one provider pool. They must share an API endpoint, billing identity, included allowance and unit price. The owner of every dedicated runs repository must match <code>org:NAME</code> or <code>user:NAME</code>. Keep existing pool names to preserve the link to earlier ledger entries.</p>
+<p>GitHub draws eligible jobs and sandbox compute and memory from a shared value. Different runner prices make a simple sum of minutes misleading. See <a href="https://docs.github.com/en/billing/concepts/product-billing/github-actions">GitHub Actions billing</a> and <a href="https://docs.github.com/en/rest/billing/usage">billing usage permissions</a>. Use a token with billing read access on each participating target. With reconciliation enabled, placement can read the monthly bill and repository visibility <strong>before</strong> asking whether to spend. These reads send no checkout or command.</p>
+<h2 id="how-the-estimate-works">How the estimate works</h2><ol>
+<li>Convert gross compute costs to the configured units. Count work in the pool&#39;s runs repositories separately from outside work. Exclude storage, sandbox snapshots and recognised free standard runs on verified public repositories. If visibility is unknown, count the work.</li>
+<li>Take the higher of the local ledger total and the reported total for the runs repositories. Add outside usage. Subtract that sum and every outstanding worst-case reservation from the included allowance. Reported runs can overlap the reservations until settlement.</li>
+<li>Keep the highest observed amount in each category for the UTC month. A smaller report or an unavailable API cannot restore those minutes. A new account, endpoint, set of runs repositories or month uses a separate snapshot. Refunds may take until rollover to change the estimate.</li>
+</ol>
+<p>Run <code>xt usage</code> to refresh and <code>xt left small --timeout 5m</code> to check a job. Placement and <code>xt left</code> share a two-minute reading and retry failed reads after 15 seconds. The local JSON report, <code>xt usage --month</code> and browser never initiate a billing read. The current JSON report includes <code>allowances.team</code>. Each signed placement candidate records the estimate under <code>allowance</code>.</p>
+<p><strong>Limits.</strong> Without a successful reading, the client uses the local ledger and marks failed refreshes. Provider reporting delays, activity on other devices and work sharing a runs repository can hide usage. Use dedicated runs repositories. The estimate guides placement and approval quotes. It cannot enforce an account-wide limit on jobs submitted elsewhere. The local member and agent ledgers continue to track only Crosstown charges.</p>
+
+  <a class="next" href="/docs/cloud/">Next · Crosstown Cloud →</a></article></div></main><footer class="wrap"><a class="brand" href="/"><span><img src="/assets/signal.svg" alt=""></span>crosstown</a><nav><a href="/docs/">Documentation</a><a href="/docs/cloud/">Cloud</a><a href="/assets/credits.txt">Credits</a></nav></footer>
+  </body></html>
