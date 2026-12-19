@@ -1,6 +1,6 @@
 [package]
 name = "xt-tray"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Native menu for the Crosstown local API"
 homepage = "https://crosstown.sh"
