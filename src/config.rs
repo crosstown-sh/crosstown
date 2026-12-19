@@ -394,6 +394,9 @@ pub struct Target {
     pub credential_hosts: Vec<String>,
     /// The GitHub API a circleci target asks whether its runs repository is private.
     pub github_api_url: Option<String>,
+    /// Where CircleCI serves a circleci target's artifacts. It needs the
+    /// target's token [default: https://output.circle-artifacts.com].
+    pub artifacts_url: Option<String>,
 }
 
 fn private_destination<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
@@ -827,6 +830,21 @@ impl Config {
                 }
                 Ok(())
             };
+            if let Some(url) = &t.artifacts_url {
+                let parsed = url::Url::parse(url).ok().filter(|u| {
+                    matches!(u.scheme(), "https" | "http")
+                        && u.has_host()
+                        && u.username().is_empty()
+                        && u.password().is_none()
+                        && u.path() == "/"
+                        && u.query().is_none()
+                });
+                if t.kind != Kind::Circleci || parsed.is_none() {
+                    bail!(
+                        "target {name}: artifacts_url belongs on a circleci target, as an origin like https://output.circle-artifacts.com"
+                    );
+                }
+            }
             for host in &t.credential_hosts {
                 if !t.kind.is_executor()
                     || host.split('.').any(|part| {
@@ -1169,6 +1187,24 @@ remote = ["box", "gh"]
         assert!(Config::parse("[targets.auto]\nkind = \"local\"\n").is_err());
         assert!(Config::parse("[targets.a]\nkind = \"local\"\n[groups]\ng = [\"b\"]\n").is_err());
         assert!(Config::parse("[defaults]\npaid = \"sometimes\"\n[targets.a]\nkind = \"local\"\n").is_err());
+    }
+
+    #[test]
+    fn artifacts_url_is_an_origin_on_a_circleci_target() {
+        let cci = "[targets.c]\nkind = \"circleci\"\nproject = \"p\"\ndefinition_id = \"d\"\nrepo = \"o/r\"\n";
+        let with = |url: &str| Config::parse(&format!("{cci}artifacts_url = \"{url}\"\n"));
+        assert!(Config::parse(cci).unwrap().targets["c"].artifacts_url.is_none());
+        assert!(with("https://artifacts.studio.example").is_ok());
+        assert!(with("http://127.0.0.1:5001").is_ok(), "a local stand-in, as api_url allows");
+        for bad in
+            ["https://artifacts.studio.example/output", "https://u:p@artifacts.studio.example", "ftp://x.example", "x"]
+        {
+            let e = with(bad).unwrap_err();
+            assert!(e.to_string().contains("artifacts_url belongs on a circleci target"), "{bad}: {e}");
+        }
+        let gh =
+            "[targets.a]\nkind = \"github\"\nrepo = \"o/r\"\nruns_on = \"x\"\nartifacts_url = \"https://x.example\"\n";
+        assert!(Config::parse(gh).is_err());
     }
 
     const ORACLE: &str = "[targets.vm]\nkind = \"oracle\"\ninstance = \"i\"\nregion = \"eu-frankfurt-1\"\ntenancy = \"t\"\n\

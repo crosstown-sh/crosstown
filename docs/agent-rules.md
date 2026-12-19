@@ -41,7 +41,7 @@ While a spending request is pending, call `xt_logs` with `{"run":"RUN_ID","place
 | Waiting for capacity or approval | Check placement and the existing request. Let the operator decide any pending spend. A slot wait is separate from the command timeout. |
 | Replaced while queued (75) | Find the newer request in the queue before scheduling more work. |
 | Timed out (124) or cancelled (130) | Inspect the original run and any remaining lease. Cleanup can continue after the client returns. |
-| Refused or incomplete (125) | Check whether the command actually started. A failed artifact transfer or report collection can follow successful execution. Use `xt results RUN --json` and inspect `report.command_exit` and `report.errors` when a report exists. |
+| Refused or incomplete (125) | Check whether the command actually started. A failed artifact transfer or report collection can follow successful execution. Use `xt results RUN --json` and inspect `report.command_exit` and `report.errors` when a report exists. A run recorded as `unreachable` ran to the end on the provider, but its results couldn't be fetched. Read its log there before running it again. |
 | Lost connection, missing receipt or orphaned run | Inspect the original ID and ask the operator to reconcile uncertain cleanup. Never replay a command whose outcome remains unknown. |
 
 If you don’t know the run ID, read the ends of recent failures with `xt logs --recent 3 --failed -n 40 --json` or call `xt_logs` with `{"recent":3,"failed":true,"tail":40,"json":true}`. The filter uses recorded outcomes. A job without saved output still counts toward the run limit. Consult `xt ps --all --json` and the placement record for refusals or missing logs.

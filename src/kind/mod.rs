@@ -97,6 +97,26 @@ pub enum Outcome {
     TimedOut,
 }
 
+/// The provider's job ended, but xt couldn't fetch what it left behind: its
+/// log, exit code or files. This isn't a failed run, since the job's own
+/// record still has them. It's added as context, so a stop or the deadline
+/// underneath still counts as one.
+#[derive(Debug)]
+pub struct ResultsUnreachable(pub String);
+
+impl std::fmt::Display for ResultsUnreachable {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl ResultsUnreachable {
+    /// Whether this error, or one it wraps, is a provider's results being unreachable.
+    pub fn found_in(e: &anyhow::Error) -> bool {
+        e.downcast_ref::<ResultsUnreachable>().is_some()
+    }
+}
+
 /// Everything a kind needs to run one command.
 pub struct Job<'a> {
     pub toolchains: &'a [crate::software::managed::Offer],
@@ -254,6 +274,22 @@ pub fn local_script(state: &State) -> Result<std::path::PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unreachable_results_are_found_under_more_context_and_a_halt_stays_a_halt() {
+        use anyhow::Context;
+        let fetch: anyhow::Result<()> = Err(anyhow::anyhow!("CircleCI answered 404 to GET https://a.example/x"));
+        let e = fetch.context(ResultsUnreachable("job 7 ended".into())).context("in the scratch branch").unwrap_err();
+        assert!(ResultsUnreachable::found_in(&e));
+        assert_eq!(
+            format!("{e:#}"),
+            "in the scratch branch: job 7 ended: CircleCI answered 404 to GET https://a.example/x"
+        );
+        assert!(!ResultsUnreachable::found_in(&anyhow::anyhow!("job 7 failed")));
+        let halted: anyhow::Result<()> = Err(crate::proc::Halt::Stopped.into());
+        let e = halted.context(ResultsUnreachable("job 7 ended".into())).unwrap_err();
+        assert_eq!(crate::proc::halt_of(&e), Some(crate::proc::Halt::Stopped));
+    }
 
     #[test]
     fn a_jobs_limit_is_its_timeout_and_steps_up_to_the_longest_job() {

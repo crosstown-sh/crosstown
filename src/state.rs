@@ -147,16 +147,21 @@ pub enum RunState {
     Refused,
     Unavailable,
     Preempted,
+    /// The provider's job ended, but xt couldn't fetch its results.
+    Unreachable,
 }
 
 impl RunState {
-    /// Shared by the activity filter and log history. Cancellation, replacement
-    /// and preemption can all carry a nonzero exit without a command failure.
+    /// Shared by the activity filter and log history. Cancellation, replacement,
+    /// preemption and unreachable results can all carry a nonzero exit without
+    /// a command failure.
     pub(crate) fn failed(self, exit: Option<i32>) -> bool {
         match self {
             Self::Done => exit.is_some_and(|code| code != 0),
             Self::Failed | Self::Timeout | Self::Unavailable | Self::Refused => true,
-            Self::Queued | Self::Running | Self::Cancelled | Self::Replaced | Self::Preempted => false,
+            Self::Queued | Self::Running | Self::Cancelled | Self::Replaced | Self::Preempted | Self::Unreachable => {
+                false
+            }
         }
     }
 
@@ -165,7 +170,7 @@ impl RunState {
         matches!(
             (self, next),
             (Queued, Running | Replaced | Refused | Cancelled | Failed)
-                | (Running, Done | Timeout | Cancelled | Failed | Unavailable | Preempted)
+                | (Running, Done | Timeout | Cancelled | Failed | Unavailable | Preempted | Unreachable)
         )
     }
 }
@@ -184,6 +189,7 @@ impl std::fmt::Display for RunState {
             Refused => "refused",
             Unavailable => "unavailable",
             Preempted => "preempted",
+            Unreachable => "unreachable",
         })
     }
 }
@@ -921,7 +927,8 @@ mod tests {
     #[test]
     fn run_states_keep_the_existing_json_and_terminal_states_stay_final() {
         use RunState::*;
-        let states = [Queued, Running, Done, Cancelled, Timeout, Failed, Replaced, Refused, Unavailable, Preempted];
+        let states =
+            [Queued, Running, Done, Cancelled, Timeout, Failed, Replaced, Refused, Unavailable, Preempted, Unreachable];
         let names = [
             "queued",
             "running",
@@ -933,6 +940,7 @@ mod tests {
             "refused",
             "unavailable",
             "preempted",
+            "unreachable",
         ];
         for (state, name) in states.into_iter().zip(names) {
             assert_eq!(serde_json::to_value(state).unwrap(), name);
@@ -953,7 +961,7 @@ mod tests {
         for state in [Failed, Timeout, Unavailable, Refused] {
             assert!(state.failed(None) && state.failed(Some(125)));
         }
-        for state in [Queued, Running, Cancelled, Replaced, Preempted] {
+        for state in [Queued, Running, Cancelled, Replaced, Preempted, Unreachable] {
             assert!(!state.failed(None) && !state.failed(Some(125)));
         }
     }

@@ -185,7 +185,7 @@ To share one credential across targets, configure [provider sign-in](docs/provid
 
 Without a profile or command, a token-based GitHub target reads `GITHUB_TOKEN`, and a CircleCI target reads `CIRCLECI_TOKEN` for its API and `GITHUB_TOKEN` to push (`token_env` and `push_token_env` name others). `xt doctor` checks every target and says where each token came from and its length, never its value.
 
-For token-based targets the provider token normally goes only to the API's own origin. If a private download requires the same token on another host, explicitly trust that exact HTTPS host on the target, for example `credential_hosts = ["output.circle-artifacts.com"]`. This grants access to the token. Subdomains and other ports are excluded. Once a redirect leaves the trusted hosts, later redirects cannot regain the token.
+For token-based targets the provider token normally goes only to the API's own origin. A CircleCI target also sends it to `https://output.circle-artifacts.com`, where CircleCI serves a job's log, exit code and files, and which refuses a request without it. `artifacts_url` names another artifact host, for example a CircleCI server's. If a private download requires the same token on another host, explicitly trust that exact HTTPS host on the target, for example `credential_hosts = ["downloads.studio.example"]`. This grants access to the token. Subdomains and other ports are excluded. Once a redirect leaves the trusted hosts, later redirects cannot regain the token.
 
 `xt` checks the privacy of the GitHub repository named by `push_url` and any separate GitHub workflow repository. It refuses Git remote names and URL rewrites that could redirect a push. For a different Git host, verify the repository is private and set `assume_private` to the exact same string as `push_url`, for example `"buildbox:team/runs.git"` for both. Use your own Git authentication for that host. The old `assume_private = true` setting is no longer accepted.
 
@@ -205,6 +205,8 @@ One argument after `--` is a shell line (`xt run -- 'make && make test'`). Sever
 By default, local commands run in your directory. [Select files](#running-with-selected-files) to work on a copy or run outside a repository. Use [`--no-source`](#running-without-source-transfer) to run against files already on the machine. Otherwise SSH receives a snapshot of the Git working tree or the [Jujutsu working-copy commit](#using-jujutsu), including pending edits. GitHub and CircleCI targets take committed work only, unless you pass `--dirty`. Even then they refuse untracked files that look like secrets, such as `.env` and `*.pem`. `--dirty=tracked` sends changes to tracked files only, and refuses a tree that has untracked files, so the runner never tests a tree other than yours.
 
 `xt run` exits with the command's code. Its own codes are 124 for a timeout, 125 when it couldn't run the command, and 130 when it was cancelled. Its own messages go to stderr, each line starting `xt:`.
+
+If a CircleCI job ends but `xt` can't fetch its log and exit code, `xt` says "results unreachable" and exits 125. The run is recorded as `unreachable`, not `failed`: the command may well have passed. The job's page on CircleCI still has its log.
 
 Other commands:
 

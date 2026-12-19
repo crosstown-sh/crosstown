@@ -835,7 +835,7 @@
           "class":{"enum":["pass","check","test","browser","build"]},"agent":{"type":"boolean"},
           "principal":{"type":["object","null"],"required":["name","key","issuer"],
             "properties":{"name":{"type":"string"},"key":{"type":"string"},"issuer":{"type":"string"}}},
-          "state":{"enum":["queued","running","done","cancelled","timeout","failed","replaced","refused","unavailable","preempted"]},
+          "state":{"enum":["queued","running","done","cancelled","timeout","failed","replaced","refused","unavailable","preempted","unreachable"]},
           "target":{"type":["string","null"]},"slot":{"type":["integer","null"]},"exit":{"type":["integer","null"]},
           "created":{"type":"integer"},"started":{"type":["integer","null"]},"ended":{"type":["integer","null"]},
           "retry_of":{"type":["string","null"],"description":"ID of the original preempted run."},

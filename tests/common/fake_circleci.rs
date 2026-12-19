@@ -25,6 +25,9 @@ pub struct Seen {
     /// Requests to the storage host, and how many carried the token.
     pub storage_hits: u32,
     pub storage_with_token: u32,
+    /// Requests to the artifact host, and how many carried the token.
+    pub artifact_hits: u32,
+    pub artifact_with_token: u32,
 }
 
 struct Pipeline {
@@ -44,13 +47,16 @@ struct Inner {
     seen: Seen,
     lost: Option<(String, String)>,
     /// "ok"; "errored" (every trigger errors); "storage" (artifacts redirect to,
-    /// or sit on, another host); "evil-paths"; "paged" (one artifact a page);
+    /// or sit on, another host); "artifact-host" (artifacts sit on their own host,
+    /// which wants the token); "evil-paths"; "paged" (one artifact a page);
     /// "slow-workflow" (a pipeline's workflow shows up two seconds late).
     mode: &'static str,
 }
 
 pub struct FakeCircleci {
     pub url: String,
+    /// The origin standing in for output.circle-artifacts.com.
+    pub artifacts_url: String,
     inner: Arc<Mutex<Inner>>,
     _work: tempfile::TempDir,
 }
@@ -64,13 +70,44 @@ impl FakeCircleci {
         // Another origin, standing in for the storage CircleCI's artifacts end up on.
         let storage = TcpListener::bind("127.0.0.1:0").unwrap();
         let storage_url = format!("http://{}", storage.local_addr().unwrap());
+        // Another origin again, standing in for output.circle-artifacts.com.
+        let artifacts = TcpListener::bind("127.0.0.1:0").unwrap();
+        let artifacts_url = format!("http://{}", artifacts.local_addr().unwrap());
         let inner = Arc::new(Mutex::new(Inner { next: 500, mode, ..Default::default() }));
         let work = tempfile::tempdir().unwrap();
-        let (state, base, store, repo, dir) =
-            (Arc::clone(&inner), url.clone(), storage_url.clone(), runs_repo.to_path_buf(), work.path().to_path_buf());
+        let hosts = Hosts { base: url.clone(), store: storage_url.clone(), artifacts: artifacts_url.clone() };
+        let (state, repo, dir) = (Arc::clone(&inner), runs_repo.to_path_buf(), work.path().to_path_buf());
         std::thread::spawn(move || {
             for stream in listener.incoming().flatten() {
-                handle(stream, &state, &base, &store, &repo, &dir);
+                handle(stream, &state, &hosts, &repo, &dir);
+            }
+        });
+        let (state, store) = (Arc::clone(&inner), storage_url.clone());
+        std::thread::spawn(move || {
+            for mut stream in artifacts.incoming().flatten() {
+                let Some(req) = read_request(&mut stream) else { continue };
+                let mut g = state.lock().unwrap();
+                g.seen.artifact_hits += 1;
+                // As output.circle-artifacts.com since 19 December 2026: 404 without the token.
+                if !req.headers.iter().any(|(k, v)| k == "circle-token" && v == TOKEN) {
+                    respond(&mut stream, 404, &[], b"");
+                    continue;
+                }
+                g.seen.artifact_with_token += 1;
+                // /output/job/<n>/artifacts/0/<path>
+                let parts: Vec<&str> = req.path.trim_start_matches('/').split('/').collect();
+                let n: u64 = parts.get(2).and_then(|s| s.parse().ok()).unwrap_or(0);
+                let path = parts.get(5..).map(|p| p.join("/")).unwrap_or_default();
+                if path.starts_with("xt/files/") {
+                    // Files go on to storage, which must never see the token.
+                    let authority = store.strip_prefix("http:").unwrap();
+                    respond(&mut stream, 302, &[("Location", format!("{authority}/store/{n}/{path}"))], b"");
+                    continue;
+                }
+                match g.pipelines.values().find(|p| p.job == n).and_then(|p| p.artifacts.get(&path)) {
+                    Some(bytes) => respond(&mut stream, 200, &[], bytes),
+                    None => respond(&mut stream, 404, &[], b""),
+                }
             }
         });
         let state = Arc::clone(&inner);
@@ -91,7 +128,7 @@ impl FakeCircleci {
                 }
             }
         });
-        FakeCircleci { url, inner, _work: work }
+        FakeCircleci { url, artifacts_url, inner, _work: work }
     }
 
     pub fn reveal_snapshot(&self) {
@@ -103,7 +140,15 @@ impl FakeCircleci {
     }
 }
 
-fn handle(mut stream: TcpStream, inner: &Arc<Mutex<Inner>>, base: &str, store: &str, repo: &Path, work: &Path) {
+/// The fake's origins: its API, the storage artifacts end up on, and the artifact host.
+struct Hosts {
+    base: String,
+    store: String,
+    artifacts: String,
+}
+
+fn handle(mut stream: TcpStream, inner: &Arc<Mutex<Inner>>, hosts: &Hosts, repo: &Path, work: &Path) {
+    let (base, store) = (hosts.base.as_str(), hosts.store.as_str());
     let Some(req) = read_request(&mut stream) else { return };
     let path = req.path.split('?').next().unwrap_or_default().to_string();
     // Stands in for GitHub too, for xt's check that the runs repository is private.
@@ -232,6 +277,8 @@ fn handle(mut stream: TcpStream, inner: &Arc<Mutex<Inner>>, base: &str, store: &
                     // "storage": results sit on the storage host itself, the rest redirect there.
                     let url = if g.mode == "storage" && path.starts_with("xt/files/") {
                         format!("{store}/store/{n}/{path}")
+                    } else if g.mode == "artifact-host" {
+                        format!("{}/output/job/{n}/artifacts/0/{path}", hosts.artifacts)
                     } else {
                         format!("{base}/blob/{n}/{path}")
                     };

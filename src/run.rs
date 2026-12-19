@@ -765,6 +765,10 @@ fn run_inner(
                     eprintln!("xt: {e:#}");
                     (RunState::Unavailable, None, kind::oracle::UNAVAILABLE)
                 }
+                None if kind::ResultsUnreachable::found_in(&e) => {
+                    eprintln!("xt: {e:#}");
+                    (RunState::Unreachable, None, CANNOT_RUN)
+                }
                 None => {
                     eprintln!("xt: {e:#}");
                     (RunState::Failed, None, CANNOT_RUN)
@@ -778,6 +782,9 @@ fn run_inner(
                 RunState::Preempted if meta.retry_preempted => eprintln!("xt: run {id} preempted after {took}"),
                 RunState::Preempted => eprintln!(
                     "xt: run {id} preempted after {took}. The owner reclaimed the VM. Check partial work before retrying."
+                ),
+                RunState::Unreachable => eprintln!(
+                    "xt: run {id} results unreachable after {took}. Its job ended: its log and exit code are with the provider."
                 ),
                 other => eprintln!("xt: run {id} {other} after {took}"),
             }

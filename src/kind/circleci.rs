@@ -10,7 +10,7 @@ use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
 
 use super::{
-    Job, Outcome,
+    Job, Outcome, ResultsUnreachable,
     provider::{
         Interrupt, base64_encode, cache_spec, ensure_private, inline_step, job_seconds, note, pause, poll_every,
         write_fetched,
@@ -28,6 +28,10 @@ use crate::{
 };
 
 const CONFIG: &str = include_str!("circleci-config.yml");
+
+/// Where CircleCI serves a job's artifacts. Since 19 December 2026 it answers
+/// 404 to a request without the token.
+pub const ARTIFACTS: &str = "https://output.circle-artifacts.com";
 
 /// Where the run's tree carries xt's config (the pipeline definition's config file).
 pub const CONFIG_PATH: &str = ".circleci/xt.yml";
@@ -90,6 +94,8 @@ impl Cci {
             (None, None) => bail!("a circleci target needs repo (the runs repository) or push_url"),
         };
         let mut api = Api::circleci(t.api_url.as_deref().unwrap_or("https://circleci.com/api/v2"), &token);
+        // The artifact host needs the token too. A redirect from there to storage still drops it.
+        api.trust_origin(t.artifacts_url.as_deref().unwrap_or(ARTIFACTS))?;
         api.trust_hosts(&t.credential_hosts);
         Ok(Cci {
             api,
@@ -408,19 +414,24 @@ fn finish(cci: &Cci, job: &Job, last: &Value) -> Result<Outcome> {
         job.state.record_ci(job.id, Event::Confirm(secs))?;
     }
     let number = last["job_number"].as_u64().context("the job has no number")?;
-    let items = cci.artifacts(number)?;
+    let status = last["status"].as_str().unwrap_or("?");
+    // The job has ended. What xt can't fetch now is unreachable, not a failed run.
+    let unreachable =
+        || ResultsUnreachable(format!("CircleCI job {number} ended ({status}), but its results are unreachable"));
+    let download = |url: &str| cci.api.download(url).with_context(unreachable);
+    let items = cci.artifacts(number).with_context(unreachable)?;
     let find = |p: &str| items.iter().find(|(path, _)| path == p).map(|(_, u)| u.clone());
     if let Some(url) = find("xt/log.txt") {
-        let log = cci.api.download(&url)?;
+        let log = download(&url)?;
         let _ = std::io::stdout().write_all(&log);
         if let Ok(mut f) = job.log.lock() {
             let _ = f.write_all(&log);
         }
     }
     let Some(url) = find("xt/exit-code") else {
-        bail!("the job ended ({}) before the command finished", last["status"].as_str().unwrap_or("?"));
+        bail!("the job ended ({status}) before the command finished");
     };
-    let code: i32 = String::from_utf8_lossy(&cci.api.download(&url)?).trim().parse().context("a bad exit-code")?;
+    let code: i32 = String::from_utf8_lossy(&download(&url)?).trim().parse().context("a bad exit-code")?;
     if job.results.enabled() {
         let receive = || -> Result<()> {
             let url = find("xt/results.zip").context("no CircleCI results, check the job config and Python 3")?;
@@ -433,7 +444,7 @@ fn finish(cci: &Cci, job: &Job, last: &Value) -> Result<Outcome> {
     }
     for (path, url) in &items {
         if let Some(rel) = path.strip_prefix("xt/files/") {
-            write_fetched(&job.fetch_dir(), rel, &cci.api.download(url)?)?;
+            write_fetched(&job.fetch_dir(), rel, &download(url)?)?;
         }
     }
     Ok(Outcome::Exited(code))

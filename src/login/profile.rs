@@ -95,6 +95,7 @@ pub(crate) fn bind(cfg: &mut Config) -> Result<()> {
                             && target.token_env.is_none()
                             && target.token_command.is_none()
                             && target.api_url.is_none()
+                            && target.artifacts_url.is_none()
                             && target.credential_hosts.is_empty(),
                         "provider login needs the default CI API without other token sources or credential hosts"
                     );

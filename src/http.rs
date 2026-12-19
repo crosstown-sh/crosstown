@@ -47,8 +47,9 @@ pub struct Api {
     auth: Auth,
     extra: Vec<(String, String)>,
     service: &'static str,
-    /// Additional exact HTTPS hosts explicitly trusted by this target.
-    trusted: Vec<String>,
+    /// Other exact origins that may see the credential: the provider's own
+    /// download host, and HTTPS hosts the target explicitly trusts.
+    trusted: Vec<url::Origin>,
     /// Wait out a 429 on a write. Off for an API whose 429 is a refusal
     /// the caller acts on, such as trying the next offer.
     retry_limited_writes: bool,
@@ -179,7 +180,13 @@ impl Api {
         api
     }
 
-    fn new(base: &str, auth: Auth, extra: Vec<(String, String)>, service: &'static str, trusted: Vec<String>) -> Api {
+    fn new(
+        base: &str,
+        auth: Auth,
+        extra: Vec<(String, String)>,
+        service: &'static str,
+        trusted: Vec<url::Origin>,
+    ) -> Api {
         Api {
             agent: agent(),
             base: base.trim_end_matches('/').to_string(),
@@ -255,8 +262,16 @@ impl Api {
         self.io(move || Ok(resp.body_mut().with_config().limit(limit).read_to_vec()?))
     }
 
+    /// Let these exact HTTPS hosts (default port) see the credential too.
     pub fn trust_hosts(&mut self, hosts: &[String]) {
-        self.trusted = hosts.to_vec();
+        self.trusted.extend(hosts.iter().filter_map(|h| Url::parse(&format!("https://{h}/")).ok()).map(|u| u.origin()));
+    }
+
+    /// Let this exact origin (scheme, host and port) see the credential too.
+    pub fn trust_origin(&mut self, url: &str) -> Result<()> {
+        let url = checked(Url::parse(url).with_context(|| format!("{url:?} isn't a URL"))?)?;
+        self.trusted.push(url.origin());
+        Ok(())
     }
 
     /// Give up on retries (and stop waiting) at this instant.
@@ -281,10 +296,8 @@ impl Api {
     /// May this URL see the credential?
     fn may_authenticate(&self, url: &str) -> bool {
         let (Ok(target), Ok(own)) = (Url::parse(url), Url::parse(&self.base)) else { return false };
-        target.origin() == own.origin()
-            || (target.scheme() == "https"
-                && target.port().is_none()
-                && target.host_str().is_some_and(|host| self.trusted.iter().any(|t| host == t)))
+        let origin = target.origin();
+        origin == own.origin() || self.trusted.contains(&origin)
     }
 
     fn once(
@@ -647,6 +660,25 @@ mod tests {
         let local = Api::github("http://127.0.0.1:5000", "t");
         assert!(local.may_authenticate("http://127.0.0.1:5000/repos"));
         assert!(!local.may_authenticate("http://127.0.0.1:5001/blob"), "another port is another origin");
+    }
+
+    #[test]
+    fn a_trusted_origin_is_exact_and_adds_to_the_trusted_hosts() {
+        let mut c = Api::circleci("https://circleci.com/api/v2", "t");
+        c.trust_origin("https://output.circle-artifacts.com").unwrap();
+        c.trust_hosts(&["downloads.example".into()]);
+        assert!(c.may_authenticate("https://output.circle-artifacts.com/output/job/x/artifacts/0/xt/log.txt"));
+        assert!(c.may_authenticate("https://output.circle-artifacts.com:443/x"), "the default port is the same origin");
+        assert!(c.may_authenticate("https://downloads.example/x"), "trusting hosts keeps the origin");
+        assert!(!c.may_authenticate("http://output.circle-artifacts.com/x"));
+        assert!(!c.may_authenticate("https://output.circle-artifacts.com:8443/x"));
+        assert!(!c.may_authenticate("https://circleci-tasks-prod.s3.us-east-1.amazonaws.com/x"));
+        let mut local = Api::circleci("http://127.0.0.1:5000", "t");
+        local.trust_origin("http://127.0.0.1:5001/").unwrap();
+        assert!(local.may_authenticate("http://127.0.0.1:5001/output/job/x"));
+        assert!(!local.may_authenticate("http://127.0.0.1:5002/output/job/x"));
+        assert!(local.trust_origin("http://user:pass@127.0.0.1:5003").is_err(), "no credentials in the URL");
+        assert!(local.trust_origin("not a url").is_err());
     }
 
     #[test]

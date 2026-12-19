@@ -177,6 +177,64 @@ fn the_token_never_reaches_artifact_storage() {
     assert_eq!(fake.seen(|s| s.storage_with_token), 0, "none of them carried the token");
 }
 
+/// The run's record, from the only run in the world's state.
+fn only_run(w: &World) -> serde_json::Value {
+    let runs: Vec<_> = fs::read_dir(w.state.join("runs")).unwrap().flatten().collect();
+    assert_eq!(runs.len(), 1);
+    serde_json::from_slice(&fs::read(runs[0].path().join("meta.json")).unwrap()).unwrap()
+}
+
+#[test]
+fn the_artifact_host_gets_the_token_and_storage_still_doesnt() {
+    let (w, fake) = world("artifact-host", "");
+    // The cci table is the config's last, so this line is the target's.
+    let mut cfg = fs::read_to_string(&w.config).unwrap();
+    cfg.push_str(&format!("artifacts_url = \"{}\"\n", fake.artifacts_url));
+    fs::write(&w.config, cfg).unwrap();
+    let dest = w.root.join("got");
+    let o = out(cci(
+        &w,
+        &[
+            "--fetch",
+            "out/r.txt",
+            "--out",
+            dest.to_str().unwrap(),
+            "--",
+            "mkdir -p out && echo r > out/r.txt; echo ran; exit 3",
+        ],
+    ));
+    assert_eq!(o.status.code(), Some(3), "{}", text(&o.stderr));
+    assert_eq!(text(&o.stdout), "ran\n", "the log came back");
+    assert_eq!(fs::read_to_string(dest.join("out/r.txt")).unwrap(), "r\n");
+    let (hits, with_token) = fake.seen(|s| (s.artifact_hits, s.artifact_with_token));
+    assert!(
+        hits >= 3 && with_token == hits,
+        "the log, exit code and file each asked with the token: {with_token}/{hits}"
+    );
+    assert!(fake.seen(|s| s.storage_hits) >= 1, "the file came from storage");
+    assert_eq!(fake.seen(|s| s.storage_with_token), 0, "storage never got the token");
+    assert_eq!(only_run(&w)["state"], "done");
+}
+
+#[test]
+fn a_run_whose_artifacts_cant_be_fetched_is_unreachable_not_failed() {
+    // The artifact host isn't the target's (that's output.circle-artifacts.com by default),
+    // so it gets no token and answers 404, as CircleCI's did to xt from 19 December 2026.
+    let (w, fake) = world("artifact-host", "");
+    let o = out(cci(&w, &["--", "echo ran"]));
+    let err = text(&o.stderr);
+    assert_eq!(o.status.code(), Some(125), "{err}");
+    assert!(err.contains("results unreachable"), "{err}");
+    assert!(err.contains("answered 404"), "{err}");
+    assert!(!err.contains(" failed") && !err.contains("unconfirmed"), "{err}");
+    assert!(!err.contains(TOKEN) && !text(&o.stdout).contains(TOKEN), "the token is never printed");
+    assert!(fake.seen(|s| s.artifact_hits) >= 1);
+    assert_eq!(fake.seen(|s| s.artifact_with_token), 0, "the token went only to a trusted origin");
+    let run = only_run(&w);
+    assert_eq!(run["state"], "unreachable");
+    assert_eq!(run["exit"], serde_json::Value::Null);
+}
+
 #[test]
 fn a_fetched_path_cant_leave_the_output_directory() {
     let (w, _fake) = world("evil-paths", "");
